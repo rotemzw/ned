@@ -821,7 +821,6 @@
   function editQueue(next, msg) {
     const before = U.queue.slice();
     U.queue = next; persist(); softRefresh();
-    if (msg) toast(msg, () => { U.queue = before; persist(); softRefresh(); });
   }
   function updateBadge() { const c = $("#navQCount"); if (c) c.textContent = U.queue.length || ""; }
 
