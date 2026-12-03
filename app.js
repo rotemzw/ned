@@ -216,7 +216,7 @@
   const durPill = (t) => `<span class="views" style="--c:var(${durColor(t.d)})">${fmtClock(t.d)}</span>`;
   const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}${U.watched[t.id] ? `<span class="w-badge">${ICON.check}Watched</span>` : ""}${extra}</div>`;
   const heartBtn = (id) => `<button class="row-heart ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}" aria-label="Save">${U.saved[id] ? ICON.heart : ICON.heartO}</button>`;
-  const row = (t, opts = {}) => `<div class="row ${U.queue.includes(t.id) ? "queued" : ""}" data-act="talk" data-id="${esc(t.id)}">
+  const row = (t, opts = {}) => `<div class="row ${opts.why ? "has-why" : ""} ${U.queue.includes(t.id) ? "queued" : ""}" data-act="talk" data-id="${esc(t.id)}">
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
         <div class="row-title">${esc(t.t)}</div>${opts.why ? `<div class="why">${esc(opts.why)}</div>` : ""}

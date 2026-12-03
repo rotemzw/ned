@@ -525,3 +525,6 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .big-card .art { position: relative; flex: 1 0 150px; margin: 14px -18px -18px; height: auto; }
 .why { font-size: 13.5px; font-weight: 600; color: var(--red); text-transform: none; line-height: 1.2; }
 .why::first-letter { text-transform: uppercase; }
+/* More like this: reason in small gray (like the views used to be); thumbnail grows to the row's height */
+.why { font-size: 14px; font-weight: 400; color: var(--muted); }
+.row.has-why .thumb { width: 150px; aspect-ratio: auto; align-self: stretch; min-height: 84px; }
