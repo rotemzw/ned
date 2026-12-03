@@ -528,3 +528,4 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 /* More like this: reason in small gray (like the views used to be); thumbnail grows to the row's height */
 .why { font-size: 14px; font-weight: 400; color: var(--muted); }
 .row.has-why .thumb { width: 150px; aspect-ratio: auto; align-self: stretch; min-height: 84px; }
+.row.queued .w-badge { display: none; } /* queued wins over Watched */

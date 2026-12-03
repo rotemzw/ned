@@ -383,7 +383,7 @@
           <div class="list" id="libList"></div>
           ${!list.length ? empty(tab === "saved" ? "Nothing saved yet" : "Nothing watched yet", tab === "saved" ? "Tap the heart on any talk to keep it here." : "Talks you finish show up here, and leave Saved.") :
             !shown.length ? empty("No matches", "Try loosening the filters.") : ""}
-          ${tab === "watched" && nw ? `<div class="btn-row"><button class="btn ghost" data-act="clear-watched">Clear watch history</button></div>` : ""}`,
+`,
         after() { mountPager("#libList", shown, { chunk: 20 }); },
       };
     },
@@ -691,7 +691,7 @@
 
   // Watched talks leave Saved and move to Watched.
   function markWatched(id) {
-    if (U.watched[id]) return;
+    if (U.watched[id] || U.queue.includes(id)) return; // still queued = not done with it yet
     U.watched[id] = Date.now(); delete U.saved[id];
     persist(); updateSavedUi(id);
   }
