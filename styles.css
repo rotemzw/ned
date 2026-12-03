@@ -417,3 +417,39 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .q-row.playing .thumb { outline: none; }
 .q-row.playing .thumb::before { content: ""; position: absolute; inset: 0; z-index: 2; border: 3px solid var(--red); border-radius: inherit; pointer-events: none; }
 .dock.empty .dock-info { text-align: left; }
+
+/* ===== Dec 3, round 4 ===== */
+/* queue: playing talk starts at the left edge; handles take less room */
+.q-row { padding-left: 0; gap: 8px; }
+.q-handle { width: 18px; margin-right: -2px; }
+.q-row .row-body { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+/* list rows: buttons pushed right, more space between heart and dots */
+.row .row-heart { margin-left: 2px; margin-right: 6px; }
+.row .more-btn { margin-right: -10px; }
+.row .row-body { display: flex; flex-direction: column; gap: 5px; }
+.row .row-sub { margin-top: 0; }
+/* talk page: speaker first in the meta row, in black */
+.meta-speaker { color: var(--ink); font-weight: 600; }
+.meta { align-items: baseline; margin-bottom: 4px; }
+/* nav bar: full width, sits right above the player bar */
+.navbar, .app.has-mini .navbar { left: 0; right: 0; gap: 0; background: var(--card); border-top: 1px solid var(--line); }
+.navbar { bottom: 0; padding-bottom: var(--sb); }
+.app.has-mini .navbar { bottom: calc(var(--mini-h) + var(--sb)); padding-bottom: 0; }
+.navbar .nav { flex: 1; justify-content: space-around; background: none; box-shadow: none; border-radius: 0; padding: 4px 0; }
+.navbar .nav a, .navbar .nav a.on { flex-direction: column; gap: 2px; height: 52px; padding: 0 22px; justify-content: center; background: none; border-radius: 0; color: #a39c90; font-size: 12px; font-weight: 600; }
+.navbar .nav a span { display: inline; }
+.navbar .nav a.on { color: var(--ink); }
+.navbar .nav a svg { width: 24px; height: 24px; }
+.dock.mini { box-shadow: none; }
+.view, .app.has-mini .view { padding-bottom: calc(var(--mini-h) + var(--sb) + 80px); }
+/* tags on thumbnails: In queue / Watched */
+.w-badge, .row.queued .thumb::after {
+  position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 8px; border-radius: 999px; font: 700 11px/1.2 "Barlow Condensed", sans-serif; letter-spacing: .03em; text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+.w-badge { background: #fff; color: var(--ink); padding-left: 5px; }
+.w-badge svg { width: 12px; height: 12px; color: #2f9e5b; }
+.row.queued .thumb::after { content: "In queue"; background: var(--red); color: #fff; }
+.big-card.queued .tag::after { content: "In queue"; background: var(--red); color: #fff; text-transform: uppercase; font-size: 11px; letter-spacing: .03em; padding: 3px 8px; }
+.row .row-body, .q-row .row-body { align-items: flex-start; } .row .row-title, .q-row .row-title { align-self: stretch; }

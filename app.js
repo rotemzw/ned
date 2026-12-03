@@ -207,7 +207,7 @@
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
         <div class="row-title">${esc(t.t)}</div>
-        <div class="row-sub">${esc(t.s)} · ${fmtViews(t.v)} views</div>
+        <div class="row-sub">${fmtViews(t.v)} views</div>
         ${durPill(t)}
       </div>
       ${opts.tail ?? `${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
@@ -235,7 +235,7 @@
     box.after(sentinel);
     const more = () => {
       const items = typeof source === "function" ? source(i, chunk) : source.slice(i, i + chunk);
-      if (!items.length) { sentinel.textContent = i ? "That's everything" : ""; obs.disconnect(); return false; }
+      if (!items.length) { sentinel.textContent = ""; obs.disconnect(); return false; }
       box.insertAdjacentHTML("beforeend", items.map((t) => rowFn(t)).join(""));
       i += items.length;
       sentinel.textContent = "Loading more…";
@@ -339,13 +339,11 @@
               <button class="back" data-act="back" aria-label="Back">${ICON.back}</button>
               <span class="play-big">${ICON.play}</span></div>`}
           <h1 class="talk-title">${esc(t.t)}</h1>
-          <div class="speakers">${t.sp.map(([slug, name]) => `<a class="speaker-link" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}</div>
-          <div class="meta"><span>${fmtClock(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
+          <div class="meta">${t.sp.map(([slug, name]) => `<a class="meta-speaker" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}<span>${fmtClock(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
           <div class="cta-row">
             <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
             <button class="act cta ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
           </div>
-          ${playing ? `<div id="upNext">${upNextBlock()}</div>` : ""}
           <p class="desc">${esc(t.desc)}${t.desc.length >= 280 ? "…" : ""}</p>
           <div class="topic-chips">${t.k.map((k) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
           <a class="btn orange" style="width:100%" href="#/similar/${encodeURIComponent(id)}">${ICON.similar} More like this</a>
@@ -360,14 +358,14 @@
       const map = U[tab];
       const list = Object.keys(map).map((id) => BY_ID.get(id)).filter(Boolean);
       const key = "lib:" + tab;
-      const f = getF(key, "added");
+      const f = getF(key, tab === "saved" ? "popular" : "added");
       const shown = applyFilters(list, f, map);
       const ns = Object.keys(U.saved).length, nw = Object.keys(U.watched).length;
       return {
         html: `<h1 class="page-title" style="font-size:44px;margin:6px 0 4px">Library</h1>
           <div class="seg"><button class="${tab === "saved" ? "on" : ""}" data-act="go" data-href="#/library?tab=saved">Saved<em>${ns}</em></button>
             <button class="${tab === "watched" ? "on" : ""}" data-act="go" data-href="#/library?tab=watched">Watched<em>${nw}</em></button></div>
-          ${list.length ? filterBar(key, list, f, SORTS_LIB) + `<div class="result-count">${shown.length} of ${list.length} talks</div>` : ""}
+          ${list.length ? filterBar(key, list, f, SORTS_LIB) : ""}
           <div class="list" id="libList"></div>
           ${!list.length ? empty(tab === "saved" ? "Nothing saved yet" : "Nothing watched yet", tab === "saved" ? "Tap the heart on any talk to keep it here." : "Talks you finish show up here, and leave Saved.") :
             !shown.length ? empty("No matches", "Try loosening the filters.") : ""}
@@ -389,9 +387,9 @@
     const q = U.queue.map((id) => BY_ID.get(id)).filter(Boolean);
     const total = q.reduce((x, t) => x + t.d, 0) + (now ? now.d : 0);
     const qrow = (t, playing) => `<div class="q-row ${playing ? "playing" : ""}" data-act="${playing ? "talk" : "q-play"}" data-id="${esc(t.id)}">
-        ${playing ? '<span class="q-spacer"></span>' : `<span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>`}
+        ${playing ? "" : `<span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>`}
         ${thumb(t, playing ? `<span class="now-prog" aria-label="Playing now"><i id="qProg"></i></span>` : "")}
-        <div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)}</div>${durPill(t)}</div>
+        <div class="row-body"><div class="row-title">${esc(t.t)}</div>${durPill(t)}</div>
         ${playing ? "" : `<button class="more-btn" data-act="q-remove" data-id="${esc(t.id)}" aria-label="Remove">${ICON.x}</button>`}
       </div>`;
     return `<div class="grab"></div>
@@ -822,7 +820,7 @@
     const sh = $("#sheet");
     const opt = (act, icon, label, extra = "") => `<button class="opt" data-act="${act}" data-id="${esc(id)}" ${extra}>${icon}${label}</button>`;
     sh.innerHTML = `<div class="grab"></div>
-      <div class="sheet-head">${thumb(t)}<div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)}</div>${durPill(t)}</div></div>
+      <div class="sheet-head">${thumb(t)}<div class="row-body"><div class="row-title">${esc(t.t)}</div>${durPill(t)}</div></div>
       ${opt("play", ICON.play, "Play")}
       ${opt("enqueue", ICON.queue, U.queue.includes(id) ? "Move to end of queue" : "Add to queue")}
       ${opt("save", U.saved[id] ? ICON.heart : ICON.heartO, U.saved[id] ? "Remove from saved" : "Save")}
