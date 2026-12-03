@@ -331,7 +331,6 @@
             <h1>${esc(sp.name)}</h1>
             <div class="stats"><span>${list.length} talk${list.length > 1 ? "s" : ""}</span><span>${fmtViews(total)} views</span></div>
           </div>
-          <h2 class="h2">Talks featuring ${esc(sp.name.split(" ")[0])}</h2>
           <div class="list">${[...list].sort((a, b) => b.v - a.v).map((t) => row(t)).join("")}</div>`,
       };
     },

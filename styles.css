@@ -549,3 +549,4 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .sticky-head { top: calc(-1 * var(--pt)); padding-top: calc(var(--pt) + var(--island)); }
 .sticky-head.tinted .back { color: var(--ink); }
 .sticky-head.tinted { border-radius: 0; }
+.speaker-hero + .list { margin-top: 18px; }
