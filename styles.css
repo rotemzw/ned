@@ -557,3 +557,4 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .speaker-hero h1 { line-height: 1; margin: 14px 0 4px; }
 .speaker-hero .stats { margin-top: 0; }
 .speaker-hero + .list { margin-top: 10px; }
+.speaker-hero h1 { margin-bottom: 6px; }
