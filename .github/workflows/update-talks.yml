@@ -1,0 +1,42 @@
+name: Update TED talks
+
+# Every morning at 7:00 Israel time. GitHub schedules in UTC, so this runs at
+# 04:00 and 05:00 UTC and only the run that lands on 07:00 in Jerusalem does the work
+# (that covers both summer and winter time).
+on:
+  schedule:
+    - cron: "0 4 * * *"
+    - cron: "0 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Is it 7:00 in Israel?
+        id: hour
+        run: |
+          h=$(TZ=Asia/Jerusalem date +%H)
+          echo "hour=$h"
+          if [ "$h" = "07" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.hour.outputs.go == 'yes'
+      - uses: actions/setup-python@v5
+        if: steps.hour.outputs.go == 'yes'
+        with:
+          python-version: "3.12"
+      - name: Fetch the catalog
+        if: steps.hour.outputs.go == 'yes'
+        run: python3 fetch-talks.py
+      - name: Publish if anything changed
+        if: steps.hour.outputs.go == 'yes'
+        run: |
+          if git diff --quiet -- data; then echo "No new talks"; exit 0; fi
+          git config user.name "ned-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Daily talk update $(TZ=Asia/Jerusalem date +%F)"
+          git push
