@@ -550,3 +550,6 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .sticky-head.tinted .back { color: var(--ink); }
 .sticky-head.tinted { border-radius: 0; }
 .speaker-hero + .list { margin-top: 18px; }
+/* speaker stats: plain gray, like the talk page details */
+.stats { gap: 10px; }
+.stats span { background: none; padding: 0; font-weight: 400; font-size: 15px; color: var(--muted); }
