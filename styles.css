@@ -559,3 +559,9 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .speaker-hero + .list { margin-top: 10px; }
 .speaker-hero h1 { margin-bottom: 6px; }
 .speaker-hero h1 { margin-bottom: 8px; }
+/* talk description: 3 lines, then See more */
+.desc { margin-bottom: 4px; }
+.desc.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.see-more { display: block; padding: 2px 0; margin-bottom: 18px; font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.see-more[hidden] { display: none; }
+.see-more[hidden] + .topic-chips, .desc:not(.clamp) ~ .topic-chips { margin-top: 18px; }

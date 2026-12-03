@@ -58,6 +58,10 @@
   // Talks you saved, watched or queued before this visit stay out of Home; ones you act on now stay (marked) until next time.
   const HIDE = new Set([...Object.keys(U.saved), ...Object.keys(U.watched), ...U.queue, U.now].filter(Boolean));
   // Saved talks stay out of the exploring screens (Browse, subjects, More like this, suggestions) from the next visit on.
+  // The queue is one ordered list; the playing talk sits in it and only the highlight moves.
+  if (U.now && !U.queue.includes(U.now)) U.queue.unshift(U.now);
+  // What plays after the current talk: the rest of the list, then any earlier ones you skipped.
+  const upcoming = () => { const i = U.queue.indexOf(U.now); return i < 0 ? U.queue.slice() : [...U.queue.slice(i + 1), ...U.queue.slice(0, i)]; };
   const SAVED0 = new Set(Object.keys(U.saved));
   const fresh = (t) => !SAVED0.has(t.id);
   const persist = () => { for (const k of ["saved", "watched", "queue", "now", "mode"]) store.set(k, U[k]); updateBadge(); };
@@ -359,12 +363,15 @@
             <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
             <button class="act cta second ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
           </div>
-          <p class="desc">${esc(t.desc)}${t.desc.length >= 280 ? "…" : ""}</p>
+          <p class="desc clamp" id="desc">${esc(t.desc)}${t.desc.length >= 280 ? "…" : ""}</p><button class="see-more" id="descMore" data-act="desc-more" hidden>See more</button>
           <div class="topic-chips">${t.k.map((k) => tagChip(k)).join("")}</div>
           <a class="btn orange" style="width:100%" href="#/similar/${encodeURIComponent(id)}">${ICON.similar} More like this</a>
           <h2 class="h2">More talks for you</h2>
           <div class="list" id="relList"></div>`,
-        after() { mountPager("#relList", rel, { chunk: 10 }); },
+        after() {
+          mountPager("#relList", rel, { chunk: 10 });
+          const d = $("#desc"); if (d && d.scrollHeight > d.clientHeight + 2) $("#descMore").hidden = false;
+        },
       };
     },
 
@@ -398,19 +405,18 @@
         : `<div class="row-sub">Nothing queued. Tap “Add to queue” on any talk.</div>`}`;
   }
   function queueSheetHtml() {
-    const now = U.now && BY_ID.get(U.now);
     const q = U.queue.map((id) => BY_ID.get(id)).filter(Boolean);
-    const total = q.reduce((x, t) => x + t.d, 0) + (now ? now.d : 0);
+    const total = q.reduce((x, t) => x + t.d, 0);
     const qrow = (t, playing) => `<div class="q-row ${playing ? "playing" : ""}" data-act="${playing ? "talk" : "q-play"}" data-id="${esc(t.id)}">
-        ${playing ? "" : `<span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>`}
+        <span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>
         ${thumb(t, playing ? `<span class="now-prog" aria-label="Playing now"><i id="qProg"></i></span>` : "")}
         <div class="row-body"><div class="row-title">${esc(t.t)}</div>${durPill(t)}</div>
         ${playing ? "" : `<button class="more-btn" data-act="q-remove" data-id="${esc(t.id)}" aria-label="Remove">${ICON.x}</button>`}
       </div>`;
     return `<div class="grab"></div>
-      <div class="q-head"><h2 class="page-title">Queue</h2><span class="row-sub">${now || q.length ? `${q.length + (now ? 1 : 0)} talks · ${fmtDur(total)}` : ""}</span>
+      <div class="q-head"><h2 class="page-title">Queue</h2><span class="row-sub">${q.length ? `${q.length} talks · ${fmtDur(total)}` : ""}</span>
         <button class="back" data-act="sheet-close" aria-label="Close">${ICON.down}</button></div>
-      ${now || q.length ? `<div class="q-list" id="qList">${now ? qrow(now, true) : ""}${q.map((t) => qrow(t, false)).join("")}</div>`
+      ${q.length ? `<div class="q-list" id="qList">${q.map((t) => qrow(t, t.id === U.now)).join("")}</div>`
         : empty("Your queue is empty", "Tap “Add to queue” on any talk.")}`;
   }
   // Drag the handle to reorder: the row follows your finger and swaps with the rows it passes.
@@ -422,7 +428,7 @@
     rowEl.classList.add("dragging");
     h.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      for (const other of list.querySelectorAll(".q-row:not(.playing):not(.dragging)")) {
+      for (const other of list.querySelectorAll(".q-row:not(.dragging)")) {
         const r = other.getBoundingClientRect(), mid = r.top + r.height / 2;
         const before = rowEl.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING;
         if (before && ev.clientY < mid) { list.insertBefore(rowEl, other); break; }
@@ -432,7 +438,7 @@
     const up = () => {
       h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
       rowEl.classList.remove("dragging");
-      const order = [...list.querySelectorAll(".q-row:not(.playing)")].map((r) => r.dataset.id);
+      const order = [...list.querySelectorAll(".q-row")].map((r) => r.dataset.id);
       if (order.join() !== U.queue.join()) { U.queue = order; persist(); softRefresh(); }
     };
     h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
@@ -695,9 +701,10 @@
   }
   // End of a talk: the next one in the queue starts by itself.
   function onEnded() {
-    if (U.now) markWatched(U.now);
+    const done = U.now;
+    if (done) { U.queue = U.queue.filter((x) => x !== done); markWatched(done); } // finished talks leave the list
     if (U.queue.length) return playNextInQueue();
-    wantPlay = false; showEnded();
+    wantPlay = false; persist(); showEnded();
   }
   // Leaving the app or locking the phone: browsers pause video, so continue the same talk as audio.
   function unlockAudio(t) { // let the audio player start later without a tap (iPhone rule)
@@ -723,7 +730,7 @@
     }
   });
   function showEnded() {
-    const n = U.queue.length && BY_ID.get(U.queue[0]);
+    const n = upcoming().length && BY_ID.get(upcoming()[0]);
     $("#plEnd").innerHTML = `${n ? `<div class="pl-next"><span class="label">Up next</span><b>${esc(n.t)}</b><span>${esc(n.s)}</span></div>
         <button class="btn" data-act="next">${ICON.play} Play next talk</button>` : ""}
       <button class="btn ghost" data-act="replay">${ICON.replay} Replay</button>`;
@@ -783,6 +790,7 @@
 
   function play(id, _mode, { nav = true, at = 0 } = {}) {
     const t = BY_ID.get(id);
+    if (!U.queue.includes(id)) { const i = U.queue.indexOf(U.now); U.queue.splice(i < 0 ? 0 : i, 0, id); } // a new talk goes where the current one is
     U.mode = "watch"; U.now = id;
     if (document.hidden && t.a) { // next talk while the phone is locked: keep going as audio
       loadMedia(t, "watch");
@@ -793,7 +801,6 @@
       if (t.h || t.a) { loadMedia(t, "watch", { autoplay: true, at }); unlockAudio(t); } // inside your tap → with sound
     }
     wantPlay = true;
-    U.queue = U.queue.filter((x) => x !== id);
     FEED = null;
     persist();
     if (!nav || location.hash === "#/talk/" + encodeURIComponent(id)) rerender();
@@ -802,7 +809,8 @@
   function playNextInQueue() {
     if (!U.queue.length) { toast("Queue is empty"); return; }
     // With the phone locked only talks that have audio can continue.
-    const next = document.hidden ? U.queue.find((id) => BY_ID.get(id)?.a) : U.queue[0];
+    const ups = upcoming();
+    const next = document.hidden ? ups.find((id) => BY_ID.get(id)?.a) : ups[0];
     if (!next) { wantPlay = false; return; }
     play(next);
   }
@@ -843,12 +851,8 @@
     talk: (el) => (location.hash = "#/talk/" + encodeURIComponent(el.dataset.id)),
     play: (el) => { const id = el.dataset.id; play(id, el.dataset.mode || U.mode, { at: id === U.now ? media().currentTime : 0 }); },
     toggle: () => { const m = media(); if (m.paused) { wantPlay = true; m.play().catch(() => {}); } else { wantPlay = false; m.pause(); } },
-    // Switching to another queued talk keeps the unfinished one in the queue (first in line).
-    "q-play": (el) => {
-      const prev = U.now, id = el.dataset.id;
-      play(id, null, { nav: false });
-      if (prev && prev !== id && !U.watched[prev]) { U.queue = [prev, ...U.queue.filter((x) => x !== prev)]; persist(); softRefresh(); }
-    },
+    "desc-more": (el) => { const d = $("#desc"), open = d.classList.toggle("clamp") === false; el.textContent = open ? "See less" : "See more"; },
+    "q-play": (el) => play(el.dataset.id, null, { nav: false }),
     seek: (el) => { const m = media(); m.currentTime = Math.max(0, m.currentTime + +el.dataset.s); },
     mute: () => { const m = media(); m.muted = !m.muted; },
     speed: () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; store.set("rate", rate); audio.playbackRate = video.playbackRate = rate; syncPlayer(); },
