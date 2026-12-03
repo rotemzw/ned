@@ -637,8 +637,14 @@
     const t = U.now && BY_ID.get(U.now);
     if (!t) {
       clearMedia(video); clearMedia(audio); $("#embed").innerHTML = ""; delete $("#embed").dataset.id;
-      // Nothing playing: no bottom bar at all.
-      dock.hidden = true; dock.classList.remove("empty"); app.classList.remove("has-mini", "player-full");
+      const nx = BY_ID.get(upcoming()[0]);
+      if (!nx) { dock.hidden = true; dock.classList.remove("ready"); app.classList.remove("has-mini", "player-full"); return; } // nothing at all
+      // Nothing playing but talks queued: the bar shows the next one, ready to play.
+      $("#art").style.backgroundImage = `url("${nx.img}")`;
+      $("#dockTitle").textContent = nx.t; $("#dockSub").textContent = nx.s;
+      dock.hidden = false; dock.classList.remove("full", "empty", "listening", "embed"); dock.classList.add("mini", "ready");
+      app.classList.add("has-mini"); app.classList.remove("player-full");
+      syncPlayer();
       return;
     }
     const listen = isListen();
@@ -654,7 +660,7 @@
       if (media().dataset.id !== t.id) loadMedia(t, listen ? "listen" : "watch");
     }
     $("#art").style.backgroundImage = `url("${t.img}")`;
-    dock.classList.remove("idle", "empty");
+    dock.classList.remove("idle", "empty", "ready");
     dock.classList.toggle("listening", listen);
     dock.classList.toggle("embed", embed);
     $("#dockTitle").textContent = t.t;
@@ -850,7 +856,7 @@
   const ACTIONS = {
     talk: (el) => (location.hash = "#/talk/" + encodeURIComponent(el.dataset.id)),
     play: (el) => { const id = el.dataset.id; play(id, el.dataset.mode || U.mode, { at: id === U.now ? media().currentTime : 0 }); },
-    toggle: () => { const m = media(); if (m.paused) { wantPlay = true; m.play().catch(() => {}); } else { wantPlay = false; m.pause(); } },
+    toggle: () => { if (!U.now) return playNextInQueue(); const m = media(); if (m.paused) { wantPlay = true; m.play().catch(() => {}); } else { wantPlay = false; m.pause(); } },
     "desc-more": (el) => { const d = $("#desc"), open = d.classList.toggle("clamp") === false; el.textContent = open ? "See less" : "See more"; },
     "q-play": (el) => play(el.dataset.id, null, { nav: false }),
     seek: (el) => { const m = media(); m.currentTime = Math.max(0, m.currentTime + +el.dataset.s); },
