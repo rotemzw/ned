@@ -618,7 +618,12 @@
     const t = U.now && BY_ID.get(U.now);
     if (!t) {
       clearMedia(video); clearMedia(audio); $("#embed").innerHTML = ""; delete $("#embed").dataset.id;
-      dock.hidden = true; app.classList.remove("has-mini", "player-full");
+      // Nothing playing: the bottom bar stays, as a calm empty state.
+      $("#art").style.backgroundImage = "";
+      $("#dockTitle").textContent = "Nothing playing";
+      $("#dockSub").textContent = U.queue.length ? "Tap to start your queue" : "Pick a talk to start";
+      dock.hidden = false; dock.classList.add("empty", "mini"); dock.classList.remove("full");
+      app.classList.add("has-mini"); app.classList.remove("player-full");
       return;
     }
     const listen = isListen();
@@ -634,7 +639,7 @@
       if (media().dataset.id !== t.id) loadMedia(t, listen ? "listen" : "watch");
     }
     $("#art").style.backgroundImage = `url("${t.img}")`;
-    dock.classList.remove("idle");
+    dock.classList.remove("idle", "empty");
     dock.classList.toggle("listening", listen);
     dock.classList.toggle("embed", embed);
     $("#dockTitle").textContent = t.t;
@@ -847,7 +852,7 @@
     },
     replay: () => { const m = media(); m.currentTime = 0; m.play().catch(() => {}); },
     "set-mode": (el) => { const m = el.dataset.mode; if (U.now) play(U.now, m, { nav: false }); else { U.mode = m; persist(); rerender(); } },
-    "open-now": () => U.now && (location.hash = "#/talk/" + encodeURIComponent(U.now)),
+    "open-now": () => U.now ? (location.hash = "#/talk/" + encodeURIComponent(U.now)) : U.queue.length && playNextInQueue(),
     next: playNextInQueue,
     stop: () => { U.now = null; wantPlay = false; clearMedia(video); clearMedia(audio); persist(); rerender(); },
     "play-next": (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); if (!U.now) return play(id); editQueue([id, ...U.queue.filter((x) => x !== id)], "Plays next"); },

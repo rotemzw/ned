@@ -402,3 +402,18 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 }
 .big-card.queued .tag::after { position: static; margin-left: 6px; display: inline-block; }
 .big-card.queued .tag::after { background: #fff; color: var(--ink); text-transform: none; }
+/* no orange queue button; the bottom player bar is always there */
+.nav-q { display: none; }
+.dock.empty { background: var(--card); color: var(--ink); }
+.dock.empty .dock-video { background: var(--bg) url(icon.svg) center / 30px no-repeat; }
+.dock.empty video, .dock.empty .art, .dock.empty .embed, .dock.empty .dock-pp, .dock.empty .mini-prog { display: none !important; }
+.dock.empty .dock-title { color: var(--ink); }
+.dock.empty .dock-sub { color: #8a8378; }
+.dock.empty .dock-q { color: var(--ink); }
+/* notifications at the top */
+.toast, .app.has-mini .toast { bottom: auto; top: calc(max(env(safe-area-inset-top, 0px), 50px) + 10px); }
+/* queue: bigger thumbs; the playing ring sits inside the thumb so everything lines up */
+.q-row .thumb { width: 128px; }
+.q-row.playing .thumb { outline: none; }
+.q-row.playing .thumb::before { content: ""; position: absolute; inset: 0; z-index: 2; border: 3px solid var(--red); border-radius: inherit; pointer-events: none; }
+.dock.empty .dock-info { text-align: left; }
