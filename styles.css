@@ -565,3 +565,4 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .see-more { display: block; padding: 2px 0; margin-bottom: 18px; font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .see-more[hidden] { display: none; }
 .see-more[hidden] + .topic-chips, .desc:not(.clamp) ~ .topic-chips { margin-top: 18px; }
+.speaker-hero h1 { margin-top: 18px; }
