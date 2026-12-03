@@ -856,7 +856,7 @@
     next: playNextInQueue,
     stop: () => { U.now = null; wantPlay = false; clearMedia(video); clearMedia(audio); persist(); rerender(); },
     "play-next": (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); if (!U.now) return play(id); editQueue([id, ...U.queue.filter((x) => x !== id)], "Plays next"); },
-    enqueue: (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); const q = [...U.queue.filter((x) => x !== id), id]; editQueue(q, `Added · #${q.length} in queue`); },
+    enqueue: (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); const q = [...U.queue.filter((x) => x !== id), id]; editQueue(q); },
     "queue-all": (el) => { const ids = el.dataset.ids.split(",").filter((x) => x !== U.now); editQueue([...U.queue.filter((x) => !ids.includes(x)), ...ids], `${ids.length} talks queued`); },
     "queue-open": openQueue,
     "sr-tab": (el) => { SR.tab = el.dataset.tab; refreshFiltered("search"); $("#view").scrollTop = 0; },
@@ -865,7 +865,6 @@
       const id = el.dataset.id, was = U.saved[id];
       if (was) delete U.saved[id]; else U.saved[id] = Date.now();
       persist(); updateSavedUi(id);
-      toast(was ? "Removed from saved" : "Saved to library", () => { if (was) U.saved[id] = was; else delete U.saved[id]; persist(); updateSavedUi(id); });
     },
     similar: (el) => (location.hash = "#/similar/" + encodeURIComponent(el.dataset.id)),
     "toggle-watched": (el) => { const id = el.dataset.id; if (U.watched[id]) { delete U.watched[id]; persist(); } else markWatched(id); FEED = null; rerender(); },

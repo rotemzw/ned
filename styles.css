@@ -501,3 +501,12 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .topic-chips { margin: 0 0 26px; }
 .topic-chips + .btn.orange { margin-bottom: 14px; }
 .btn.orange + .h2 { margin-top: 36px; }
+/* nav: icons only (outline); the selected tab is orange, filled icon + its name */
+.navbar .nav a, .navbar .nav a.on { flex-direction: row; gap: 7px; height: 52px; padding: 0 18px; color: #8b867e; font-size: 16px; font-weight: 700; }
+.navbar .nav a span { display: none; }
+.navbar .nav a.on { color: var(--red); }
+.navbar .nav a.on span { display: inline; }
+.navbar .nav a svg, .navbar .nav a.on svg { width: 25px; height: 25px; padding: 0; background: none; color: inherit; border-radius: 0; }
+.navbar .nav a .i-f, .navbar .nav a.on .i-o { display: none; }
+.navbar .nav a.on .i-f { display: block; }
+.navbar .nav a .i-o, .navbar .nav a #browseF { fill: none; } .navbar .nav a[data-tab="browse"] .i-f { fill: none; }
