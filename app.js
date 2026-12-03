@@ -680,10 +680,7 @@
   for (const m of [audio, video]) {
     ["play", "pause", "timeupdate", "loadedmetadata", "volumechange", "ratechange"].forEach((ev) => m.addEventListener(ev, syncPlayer));
     m.addEventListener("play", () => $("#dock").classList.remove("ended"));
-    m.addEventListener("ended", onEnded);
-    m.addEventListener("timeupdate", () => { // 90% through counts as watched
-      if (U.now && m.dataset.id === U.now && m.duration > 0 && m.currentTime / m.duration >= 0.9) markWatched(U.now);
-    });
+    m.addEventListener("ended", onEnded); // only reaching the end counts as watched
   }
   document.addEventListener("input", (e) => {
     if (e.target.id !== "seekBar") return;
@@ -846,7 +843,12 @@
     talk: (el) => (location.hash = "#/talk/" + encodeURIComponent(el.dataset.id)),
     play: (el) => { const id = el.dataset.id; play(id, el.dataset.mode || U.mode, { at: id === U.now ? media().currentTime : 0 }); },
     toggle: () => { const m = media(); if (m.paused) { wantPlay = true; m.play().catch(() => {}); } else { wantPlay = false; m.pause(); } },
-    "q-play": (el) => play(el.dataset.id, null, { nav: false }),
+    // Switching to another queued talk keeps the unfinished one in the queue (first in line).
+    "q-play": (el) => {
+      const prev = U.now, id = el.dataset.id;
+      play(id, null, { nav: false });
+      if (prev && prev !== id && !U.watched[prev]) { U.queue = [prev, ...U.queue.filter((x) => x !== prev)]; persist(); softRefresh(); }
+    },
     seek: (el) => { const m = media(); m.currentTime = Math.max(0, m.currentTime + +el.dataset.s); },
     mute: () => { const m = media(); m.muted = !m.muted; },
     speed: () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; store.set("rate", rate); audio.playbackRate = video.playbackRate = rate; syncPlayer(); },
