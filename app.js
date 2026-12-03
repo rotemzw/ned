@@ -411,7 +411,7 @@
         <span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>
         ${thumb(t, playing ? `<span class="now-prog" aria-label="Playing now"><i id="qProg"></i></span>` : "")}
         <div class="row-body"><div class="row-title">${esc(t.t)}</div>${durPill(t)}</div>
-        ${playing ? "" : `<button class="more-btn" data-act="q-remove" data-id="${esc(t.id)}" aria-label="Remove">${ICON.x}</button>`}
+        <button class="more-btn" data-act="q-remove" data-id="${esc(t.id)}" aria-label="Remove">${ICON.x}</button>
       </div>`;
     return `<div class="grab"></div>
       <div class="q-head"><h2 class="page-title">Queue</h2><span class="row-sub">${q.length ? `${q.length} talks · ${fmtDur(total)}` : ""}</span>
@@ -887,7 +887,14 @@
     back: () => (history.length > 1 ? history.back() : (location.hash = "#/home")),
     "q-up": (el) => { const i = +el.dataset.i; if (i > 0) { [U.queue[i - 1], U.queue[i]] = [U.queue[i], U.queue[i - 1]]; persist(); softRefresh(); } },
     "q-down": (el) => { const i = +el.dataset.i; if (i < U.queue.length - 1) { [U.queue[i + 1], U.queue[i]] = [U.queue[i], U.queue[i + 1]]; persist(); softRefresh(); } },
-    "q-remove": (el) => editQueue(U.queue.filter((x) => x !== el.dataset.id), "Removed from queue"),
+    "q-remove": (el) => {
+      const id = el.dataset.id;
+      if (id !== U.now) return editQueue(U.queue.filter((x) => x !== id));
+      // Removing the talk that's playing: the next one in the list takes over (or playback stops).
+      const next = upcoming()[0];
+      U.queue = U.queue.filter((x) => x !== id);
+      if (next) play(next, null, { nav: false }); else ACTIONS.stop();
+    },
     "q-clear": () => editQueue([], "Queue cleared"),
     "clear-watched": () => { if (confirm("Clear your whole watch history?")) { U.watched = {}; persist(); rerender(); } },
     "clear-filters": (el) => { const f = FILTERS[el.dataset.key]; Object.assign(f, { len: "any", topic: "", views: "0" }); refreshFiltered(el.dataset.key); },
