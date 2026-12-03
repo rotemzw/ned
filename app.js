@@ -207,11 +207,11 @@
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
         <div class="row-title">${esc(t.t)}</div>
-        <div class="row-sub">${fmtViews(t.v)} views</div>
-        ${durPill(t)}
+                ${durPill(t)}
       </div>
       ${opts.tail ?? `${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
     </div>`;
+  const tagChip = (k, label = esc(k)) => { const c = colorOf(k); return `<a class="chip tag-c ${LIGHT.has(c) ? "light" : ""}" style="--c:var(${c})" href="#/topic/${encodeURIComponent(k)}">${label}</a>`; };
   const bigCard = (t) => {
     const c = colorOf(t.k[0]);
     return `<div class="big-card ${U.queue.includes(t.id) ? "queued" : ""} ${LIGHT.has(c) ? "light" : ""}" style="--c:var(${c})" data-act="talk" data-id="${esc(t.id)}">
@@ -262,7 +262,7 @@
       const savedCount = Object.keys(U.saved).length;
       return {
         html: `<h1 class="hero-title">Ned<span class="dot">.</span></h1>
-          <div class="chips">${topTopics.map((k) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
+          <div class="chips">${topTopics.map((k) => tagChip(k)).join("")}</div>
           <h2 class="h2">Popular right now 🔥</h2>
           <div class="carousel">${recent.map(bigCard).join("")}</div>
           <h2 class="h2">For you</h2>
@@ -342,10 +342,10 @@
           <div class="meta">${t.sp.map(([slug, name]) => `<a class="meta-speaker" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}<span>${fmtClock(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
           <div class="cta-row">
             <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
-            <button class="act cta ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
+            <button class="act cta second ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
           </div>
           <p class="desc">${esc(t.desc)}${t.desc.length >= 280 ? "…" : ""}</p>
-          <div class="topic-chips">${t.k.map((k) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
+          <div class="topic-chips">${t.k.map((k) => tagChip(k)).join("")}</div>
           <a class="btn orange" style="width:100%" href="#/similar/${encodeURIComponent(id)}">${ICON.similar} More like this</a>
           <h2 class="h2">More talks for you</h2>
           <div class="list" id="relList"></div>`,
@@ -491,7 +491,7 @@
     const total = talks.length + people.length + tops.length;
     const tab = SR.tab;
     const tabs = [["all", "All results", total], ["talks", "Talks", talks.length], ["people", "Speakers", people.length], ["topics", "Topics", tops.length]];
-    const topicChips = (list) => `<div class="topic-chips">${list.map(([k, c]) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${highlight(k, words)} · ${c}</a>`).join("")}</div>`;
+    const topicChips = (list) => `<div class="topic-chips">${list.map(([k, c]) => tagChip(k, `${highlight(k, words)} · ${c}`)).join("")}</div>`;
     let body = "";
     if (!total) body = empty("No results", "Try a speaker's name or a subject like “climate”.");
     else if (tab === "all") {
