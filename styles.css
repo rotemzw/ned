@@ -537,7 +537,7 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .sticky-head .filters { margin-bottom: 0; }
 .sp-mini { font-size: 24px !important; opacity: 0; transition: opacity .2s; }
 /* subject pages: header in the tag's color */
-.sticky-head.tinted { background: var(--c); color: #fff; padding-bottom: 12px; margin-bottom: 12px; border-radius: 0 0 26px 26px; }
+.sticky-head.tinted { background: var(--c); color: #fff; padding-bottom: 12px; margin-bottom: 12px; border-radius: 0; }
 .sticky-head.tinted.light { color: var(--ink); }
 .sticky-head.tinted .page-title { text-transform: capitalize; }
 .sticky-head.tinted .row-sub { color: inherit; opacity: .8; }
@@ -553,3 +553,7 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 /* speaker stats: plain gray, like the talk page details */
 .stats { gap: 10px; }
 .stats span { background: none; padding: 0; font-weight: 400; font-size: 15px; color: var(--muted); }
+/* speaker page: tighter under the name */
+.speaker-hero h1 { line-height: 1; margin: 14px 0 4px; }
+.speaker-hero .stats { margin-top: 0; }
+.speaker-hero + .list { margin-top: 10px; }
