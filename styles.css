@@ -588,3 +588,6 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .app.has-qbar .view { padding-bottom: calc(var(--mini-h) + var(--sb) + 80px); }
 .app.has-qbar .sheet.q-sheet { bottom: calc(var(--mini-h) + var(--sb)); height: calc(93% - var(--mini-h) - var(--sb)); padding-bottom: 24px; }
 .app:has(.sheet.q-sheet:not([hidden])) .qbar { z-index: 42; }
+.qb-pp { width: 46px; height: 46px; color: #fff; }
+.qb-pp svg { width: 30px; height: 30px; }
+.qb-info b { font-size: 17px; }

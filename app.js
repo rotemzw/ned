@@ -702,12 +702,13 @@
   }
   // On the video page the player sits on top, so a slim bar at the bottom shows what's next and opens the queue.
   function renderQbar() {
-    const bar = $("#qbar"), on = $("#app").classList.contains("player-full");
+    const bar = $("#qbar"), t = U.now && BY_ID.get(U.now), on = $("#app").classList.contains("player-full") && !!t;
     bar.hidden = !on; $("#app").classList.toggle("has-qbar", on);
     if (!on) return;
-    const n = BY_ID.get(upcoming()[0]);
-    bar.innerHTML = `${n ? `<div class="qb-thumb" style="background-image:url('${esc(n.img)}')"></div>` : ""}
-      <div class="qb-info"><span>${n ? "Up next" : "Queue"}</span><b>${n ? esc(n.t) : "Nothing else queued"}</b></div>
+    // Same bottom bar as on every other page: the playing talk, play/pause and the queue.
+    bar.innerHTML = `<div class="qb-thumb" style="background-image:url('${esc(t.img)}')"></div>
+      <div class="qb-info"><b>${esc(t.t)}</b></div>
+      <button class="icon-btn pp qb-pp" data-act="toggle" aria-label="Play or pause">${media().paused ? ICON.play : ICON.pause}</button>
       <span class="qb-btn">${ICON.queue}</span>`;
   }
 
