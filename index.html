@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
 <div class="app" id="app">
@@ -39,6 +39,7 @@
             <span class="pl-sp"></span>
             <button class="pl-btn pl-txt" id="ccBtn" data-act="cc" aria-label="Subtitles">CC</button>
             <button class="pl-btn pl-txt" id="speedBtn" data-act="speed" aria-label="Playback speed">1×</button>
+            <button class="pl-btn" data-act="queue-open" aria-label="Queue"><svg viewBox="0 0 24 24"><path d="M3 5h13v2H3zm0 6h13v2H3zm0 6h8v2H3zm15-4 5 3.5-5 3.5z"/></svg></button>
             <button class="pl-btn" id="fsBtn" data-act="fullscreen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
           </div>
         </div>
@@ -82,6 +83,6 @@
     Math.min(1, (innerHeight - 48) / 852, (innerWidth - 48) / 393));
   addEventListener("resize", fit); fit();
 </script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>
