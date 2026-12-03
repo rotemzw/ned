@@ -60,6 +60,9 @@
   // Saved talks stay out of the exploring screens (Browse, subjects, More like this, suggestions) from the next visit on.
   // The queue is one ordered list; the playing talk sits in it and only the highlight moves.
   if (U.now && !U.queue.includes(U.now)) U.queue.unshift(U.now);
+  // A talk you've watched lives in Watched, not Saved.
+  for (const id of Object.keys(U.watched)) delete U.saved[id];
+  store.set("saved", U.saved);
   // One-time cleanup: talks marked watched under the old 90% rule shouldn't sit in the queue.
   if (!store.get("clean1", false)) { U.queue = U.queue.filter((id) => id === U.now || !U.watched[id]); store.set("queue", U.queue); store.set("clean1", true); }
   // What plays after the current talk: the rest of the list, then any earlier ones you skipped.
@@ -602,14 +605,36 @@
   loadHlsLib();
   let bgAudio = false, wantPlay = false; // bgAudio: phone locked/app left, the talk continues as audio
   const isListen = () => bgAudio;
-  const media = () => (bgAudio ? audio : video);
+  // On iPhone the sound comes from the audio player and the video plays muted, following it:
+  // iPhone keeps a playing audio player going when you leave the app or lock, but always pauses video.
+  let master = "video";
+  const pairOk = (t) => nativeHls && !!(t && t.h && t.a);
+  const media = () => (bgAudio || master === "audio" ? audio : video);
 
   function clearMedia(m) {
     if (m === video && hls) { hls.destroy(); hls = null; }
     if (!m.dataset.id) return;
     m.pause(); m.removeAttribute("src"); m.load(); delete m.dataset.id;
   }
+  function loadPair(t, { autoplay = false, at = 0 } = {}) {
+    master = "audio";
+    if (video.dataset.id !== t.id) { clearMedia(video); video.dataset.id = t.id; video.src = streamUrl(t); }
+    if (audio.dataset.id !== t.id) { clearMedia(audio); audio.dataset.id = t.id; audio.src = t.a; }
+    video.muted = true; audio.muted = false;
+    $("#dock").classList.remove("ended");
+    if (at) audio.addEventListener("loadedmetadata", () => { audio.currentTime = at; }, { once: true });
+    audio.defaultPlaybackRate = audio.playbackRate = rate; video.defaultPlaybackRate = video.playbackRate = rate;
+    if (autoplay) { audio.play().catch(() => {}); video.play().catch(() => {}); }
+    setSessionInfo(t); syncPlayer();
+  }
+  function setSessionInfo(t) {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.t, artist: t.s, album: "Ned",
+      artwork: t.img ? [{ src: t.img, sizes: "640x360", type: "image/jpeg" }] : [] });
+  }
   async function loadMedia(t, mode, { autoplay = false, at = 0 } = {}) {
+    if (mode === "watch" && pairOk(t)) return loadPair(t, { autoplay, at });
+    master = "video";
     const m = mode === "listen" ? audio : video;
     clearMedia(mode === "listen" ? video : audio);
     clearMedia(m);
@@ -630,10 +655,7 @@
     }
     m.defaultPlaybackRate = m.playbackRate = rate;
     if (autoplay) m.play().catch(() => {});
-    if ("mediaSession" in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t.t, artist: t.s, album: "Ned",
-        artwork: t.img ? [{ src: t.img, sizes: "640x360", type: "image/jpeg" }] : [] });
-    }
+    setSessionInfo(t);
     syncPlayer();
   }
 
@@ -732,41 +754,42 @@
   function unlockAudio(t) { // let the audio player start later without a tap (iPhone rule)
     if (!nativeHls || !t.a) return;
     audio.src = t.a; audio.dataset.id = t.id; audio.muted = true;
-    audio.play().catch(() => {}); // stays playing, muted, as the "shadow" that takes over in the background
+    audio.play().then(() => { audio.pause(); audio.muted = false; }).catch(() => { audio.muted = false; });
   }
-  // Leaving the app / locking: iPhone pauses the video picture, so a muted audio copy plays alongside it
-  // in sync and simply unmutes when you leave (starting a new player in the background is blocked).
-  const shadowOn = () => nativeHls && !bgAudio && U.now && audio.dataset.id === U.now;
-  video.addEventListener("play", () => {
-    const t = U.now && BY_ID.get(U.now);
-    if (!nativeHls || bgAudio || !t?.a) return;
-    if (audio.dataset.id !== t.id) { audio.src = t.a; audio.dataset.id = t.id; }
-    audio.muted = true; audio.playbackRate = video.playbackRate; audio.currentTime = video.currentTime;
-    audio.play().catch(() => {});
+  // The muted video follows the audio player (iPhone).
+  const following = () => master === "audio" && U.now && video.dataset.id === U.now;
+  audio.addEventListener("play", () => { if (following() && !document.hidden) video.play().catch(() => {}); });
+  audio.addEventListener("pause", () => { if (following()) video.pause(); });
+  audio.addEventListener("seeked", () => { if (following()) video.currentTime = audio.currentTime; });
+  audio.addEventListener("ratechange", () => { if (following()) video.playbackRate = audio.playbackRate; });
+  audio.addEventListener("timeupdate", () => {
+    if (!following() || document.hidden || audio.paused) return;
+    if (Math.abs(video.currentTime - audio.currentTime) > 0.8) video.currentTime = audio.currentTime;
+    if (video.paused && !video.seeking) video.play().catch(() => {});
   });
-  video.addEventListener("pause", () => setTimeout(() => { if (!document.hidden && !bgAudio && video.paused && shadowOn()) audio.pause(); }, 400));
-  video.addEventListener("seeked", () => { if (shadowOn()) audio.currentTime = video.currentTime; });
-  video.addEventListener("ratechange", () => { if (shadowOn()) audio.playbackRate = video.playbackRate; });
-  video.addEventListener("timeupdate", () => { if (shadowOn() && !audio.paused && Math.abs(audio.currentTime - video.currentTime) > 1.5) audio.currentTime = video.currentTime; });
+  // In iPhone's own full-screen player the buttons act on the video, so pass them on to the audio.
+  video.addEventListener("pause", () => { if (following() && video.webkitDisplayingFullscreen && !audio.paused) audio.pause(); });
+  video.addEventListener("play", () => { if (following() && video.webkitDisplayingFullscreen && audio.paused) audio.play().catch(() => {}); });
+  video.addEventListener("seeked", () => { if (following() && video.webkitDisplayingFullscreen && Math.abs(video.currentTime - audio.currentTime) > 1) audio.currentTime = video.currentTime; });
   document.addEventListener("visibilitychange", () => {
     const t = U.now && BY_ID.get(U.now);
     if (!t) return;
     if (document.hidden) {
-      if (!wantPlay || bgAudio || !t.a) return;
+      if (master === "audio" || !wantPlay || bgAudio || !t.a) return; // audio player just keeps going
       const at = video.currentTime;
-      bgAudio = true;
+      video.pause(); bgAudio = true;
       if (audio.dataset.id !== t.id) { audio.src = t.a; audio.dataset.id = t.id; }
-      if (Math.abs(audio.currentTime - at) > 1.5) audio.currentTime = at;
-      audio.playbackRate = rate; audio.muted = false;
-      if (audio.paused) audio.play().catch(() => {});
-      video.pause();
+      audio.muted = false; audio.currentTime = at; audio.playbackRate = rate;
+      audio.play().catch(() => {});
+    } else if (master === "audio") {
+      if (video.dataset.id !== t.id) loadPair(t);
+      video.currentTime = audio.currentTime;
+      if (!audio.paused) video.play().catch(() => {});
+      syncPlayer();
     } else if (bgAudio) {
       const at = audio.currentTime, playing = !audio.paused;
-      bgAudio = false;
-      audio.muted = true; // keeps running silently, ready for next time
+      audio.pause(); bgAudio = false;
       if (video.dataset.id === t.id) { video.currentTime = at; if (playing) video.play().catch(() => {}); }
-      else if (playing) loadMedia(t, "watch", { autoplay: true, at });
-      if (!playing) audio.pause();
       syncPlayer();
     }
   });
@@ -833,13 +856,15 @@
     const t = BY_ID.get(id);
     if (!U.queue.includes(id)) { const i = U.queue.indexOf(U.now); U.queue.splice(i < 0 ? 0 : i, 0, id); } // a new talk goes where the current one is
     U.mode = "watch"; U.now = id;
-    if (document.hidden && t.a) { // next talk while the phone is locked: keep going as audio
+    if (document.hidden && pairOk(t)) { // next talk while the phone is locked: the audio player keeps going
+      bgAudio = false; loadPair(t); audio.play().catch(() => {});
+    } else if (document.hidden && t.a) {
       loadMedia(t, "watch");
       bgAudio = true; audio.src = t.a; audio.dataset.id = t.id; audio.playbackRate = rate;
       audio.play().catch(() => {});
     } else {
       bgAudio = false;
-      if (t.h || t.a) { loadMedia(t, "watch", { autoplay: true, at }); unlockAudio(t); } // inside your tap → with sound
+      if (t.h || t.a) { loadMedia(t, "watch", { autoplay: true, at }); if (!pairOk(t)) unlockAudio(t); } // inside your tap → with sound
     }
     wantPlay = true;
     FEED = null;
