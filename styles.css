@@ -570,3 +570,6 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .dock.ready video, .dock.ready .embed, .dock.ready .mini-prog { display: none !important; }
 .dock.ready .art { display: block !important; position: absolute; inset: 0; background-size: cover; background-position: center; }
 .dock.ready .dock-pp { display: grid; }
+/* queue open: the player bar stays visible below it */
+.app.has-mini .sheet.q-sheet { bottom: calc(var(--mini-h) + var(--sb)); height: calc(93% - var(--mini-h) - var(--sb)); padding-bottom: 24px; }
+.app:has(.sheet.q-sheet:not([hidden])) .dock.mini { z-index: 42; }

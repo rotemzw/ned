@@ -878,7 +878,7 @@
     "play-next": (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); if (!U.now) return play(id); editQueue([id, ...U.queue.filter((x) => x !== id)], "Plays next"); },
     enqueue: (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); editQueue(U.queue.includes(id) ? U.queue.filter((x) => x !== id) : [...U.queue, id]); },
     "queue-all": (el) => { const ids = el.dataset.ids.split(",").filter((x) => x !== U.now); editQueue([...U.queue.filter((x) => !ids.includes(x)), ...ids], `${ids.length} talks queued`); },
-    "queue-open": openQueue,
+    "queue-open": () => (queueOpen() ? closeSheet() : openQueue()), // the bar's queue button opens and closes it
     "sr-tab": (el) => { SR.tab = el.dataset.tab; refreshFiltered("search"); $("#view").scrollTop = 0; },
     "sheet-close": () => closeSheet(),
     save: (el) => {
