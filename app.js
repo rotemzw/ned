@@ -696,7 +696,7 @@
   for (const m of [audio, video]) {
     ["play", "pause", "timeupdate", "loadedmetadata", "volumechange", "ratechange"].forEach((ev) => m.addEventListener(ev, syncPlayer));
     m.addEventListener("play", () => $("#dock").classList.remove("ended"));
-    m.addEventListener("ended", onEnded); // only reaching the end counts as watched
+    m.addEventListener("ended", (e) => { if (e.target === media()) onEnded(); }); // only reaching the end counts as watched
   }
   document.addEventListener("input", (e) => {
     if (e.target.id !== "seekBar") return;
@@ -720,22 +720,41 @@
   function unlockAudio(t) { // let the audio player start later without a tap (iPhone rule)
     if (!nativeHls || !t.a) return;
     audio.src = t.a; audio.dataset.id = t.id; audio.muted = true;
-    audio.play().then(() => { audio.pause(); audio.muted = false; }).catch(() => { audio.muted = false; });
+    audio.play().catch(() => {}); // stays playing, muted, as the "shadow" that takes over in the background
   }
+  // Leaving the app / locking: iPhone pauses the video picture, so a muted audio copy plays alongside it
+  // in sync and simply unmutes when you leave (starting a new player in the background is blocked).
+  const shadowOn = () => nativeHls && !bgAudio && U.now && audio.dataset.id === U.now;
+  video.addEventListener("play", () => {
+    const t = U.now && BY_ID.get(U.now);
+    if (!nativeHls || bgAudio || !t?.a) return;
+    if (audio.dataset.id !== t.id) { audio.src = t.a; audio.dataset.id = t.id; }
+    audio.muted = true; audio.playbackRate = video.playbackRate; audio.currentTime = video.currentTime;
+    audio.play().catch(() => {});
+  });
+  video.addEventListener("pause", () => setTimeout(() => { if (!document.hidden && !bgAudio && video.paused && shadowOn()) audio.pause(); }, 400));
+  video.addEventListener("seeked", () => { if (shadowOn()) audio.currentTime = video.currentTime; });
+  video.addEventListener("ratechange", () => { if (shadowOn()) audio.playbackRate = video.playbackRate; });
+  video.addEventListener("timeupdate", () => { if (shadowOn() && !audio.paused && Math.abs(audio.currentTime - video.currentTime) > 1.5) audio.currentTime = video.currentTime; });
   document.addEventListener("visibilitychange", () => {
     const t = U.now && BY_ID.get(U.now);
     if (!t) return;
     if (document.hidden) {
       if (!wantPlay || bgAudio || !t.a) return;
       const at = video.currentTime;
-      video.pause(); bgAudio = true;
+      bgAudio = true;
       if (audio.dataset.id !== t.id) { audio.src = t.a; audio.dataset.id = t.id; }
-      audio.muted = false; audio.currentTime = at; audio.playbackRate = rate;
-      audio.play().catch(() => {});
+      if (Math.abs(audio.currentTime - at) > 1.5) audio.currentTime = at;
+      audio.playbackRate = rate; audio.muted = false;
+      if (audio.paused) audio.play().catch(() => {});
+      video.pause();
     } else if (bgAudio) {
       const at = audio.currentTime, playing = !audio.paused;
-      audio.pause(); bgAudio = false;
+      bgAudio = false;
+      audio.muted = true; // keeps running silently, ready for next time
       if (video.dataset.id === t.id) { video.currentTime = at; if (playing) video.play().catch(() => {}); }
+      else if (playing) loadMedia(t, "watch", { autoplay: true, at });
+      if (!playing) audio.pause();
       syncPlayer();
     }
   });
