@@ -57,6 +57,9 @@
   };
   // Talks you saved, watched or queued before this visit stay out of Home; ones you act on now stay (marked) until next time.
   const HIDE = new Set([...Object.keys(U.saved), ...Object.keys(U.watched), ...U.queue, U.now].filter(Boolean));
+  // Saved talks stay out of the exploring screens (Browse, subjects, More like this, suggestions) from the next visit on.
+  const SAVED0 = new Set(Object.keys(U.saved));
+  const fresh = (t) => !SAVED0.has(t.id);
   const persist = () => { for (const k of ["saved", "watched", "queue", "now", "mode"]) store.set(k, U[k]); updateBadge(); };
 
   // ---------- data ----------
@@ -113,7 +116,7 @@
     const topics = new Set(base.k), speakers = new Set(base.sp.map((s) => s[0]));
     const scored = [];
     for (const t of TALKS) {
-      if (t.id === id) continue;
+      if (t.id === id || !fresh(t)) continue;
       let s = 0;
       for (const k of t.k) if (topics.has(k)) s += IDF.get(k);
       if (t.sp.some((x) => speakers.has(x[0]))) s += 6;
@@ -312,7 +315,7 @@
     },
 
     topic(params, name) {
-      const list = TALKS.filter((t) => t.k.includes(name));
+      const list = TALKS.filter((t) => t.k.includes(name) && fresh(t));
       return listPage({ key: "topic:" + name, title: name, sub: `${list.length} talks`, list, sorts: SORTS.slice(1), subject: false });
     },
 
@@ -492,7 +495,7 @@
         return `<a class="topic-tile ${LIGHT.has(col) ? "light" : ""}" style="--c:var(${col})" href="#/topic/${encodeURIComponent(k)}"><b>${esc(k)}</b><span>${c} talks</span></a>`;
       }).join("")}</div>
       <h2 class="h2">Most viewed ever</h2><div class="list" id="srList"></div>`;
-      mountPager("#srList", [...TALKS].sort((a, b) => b.v - a.v), { chunk: 15 });
+      mountPager("#srList", TALKS.filter(fresh).sort((a, b) => b.v - a.v), { chunk: 15 });
       return;
     }
     if (q !== SR.q) { SR.q = q; SR.tab = "all"; }
