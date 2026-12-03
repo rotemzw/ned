@@ -75,9 +75,14 @@
   async function loadData() {
     const data = await getJSON("data/talks.json");
     TALKS = data.talks;
+    // TED's series, events and formats are tagged like topics; keep real subjects only.
+    const NOT_SUBJECTS = new Set(["TEDx", "Countdown", "TED Fellows", "The Audacious Project", "TED Membership", "Best of the Web", "TEDMED",
+      "interview", "TED-Ed", "TED Residency", "TED Prize", "Mission Blue", "TED en Español", "TED Books", "TED Connects", "demo",
+      "animation", "visualizations", "Ideas", "Life", "current events", "TED Talks"]);
     TALKS.forEach((t, i) => {
       t.i = i;
       t.desc = "";
+      t.k = t.k.filter((k) => !NOT_SUBJECTS.has(k));
       if (t.img && /^\d\|/.test(t.img)) t.img = data.img[+t.img[0]] + t.img.slice(2) + "?w=640";
       if (typeof t.a === "number") t.a = `https://download.ted.com/products/${t.a}.mp4?apikey=acme-federated_graphql_prod`;
       BY_ID.set(t.id, t);
@@ -118,6 +123,14 @@
     }
     scored.sort((a, b) => b[0] - a[0]);
     return scored.slice(0, limit).map((x) => x[1]);
+  }
+
+  // Why a talk showed up under "More like this": same speaker, then the most specific shared subjects.
+  function whyRelated(base, t) {
+    const sameSp = t.sp.find((x) => base.sp.some((y) => y[0] === x[0]));
+    if (sameSp) return `Also by ${sameSp[1]}`;
+    const shared = t.k.filter((k) => base.k.includes(k)).sort((a, b) => IDF.get(b) - IDF.get(a)).slice(0, 2);
+    return shared.length ? `Also about ${shared.map((k) => k[0].toUpperCase() + k.slice(1)).join(" & ")}` : "";
   }
 
   function search(q) {
@@ -206,7 +219,7 @@
   const row = (t, opts = {}) => `<div class="row ${U.queue.includes(t.id) ? "queued" : ""}" data-act="talk" data-id="${esc(t.id)}">
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
-        <div class="row-title">${esc(t.t)}</div>
+        <div class="row-title">${esc(t.t)}</div>${opts.why ? `<div class="why">${esc(opts.why)}</div>` : ""}
                 ${durPill(t)}
       </div>
       ${opts.tail ?? `${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
@@ -324,7 +337,8 @@
     similar(params, id) {
       const t = BY_ID.get(id);
       if (!t) return { html: header("More like this") + empty("Not found", "") };
-      return listPage({ key: "sim:" + id, title: "More like this", sub: `Because of “${esc(t.t)}”`, list: related(id, 120), sorts: SORTS });
+      return listPage({ key: "sim:" + id, title: "More like this", sub: esc(t.t), list: related(id, 120), sorts: SORTS,
+        rowFn: (x) => row(x, { why: whyRelated(t, x) }) });
     },
 
     talk(params, id) {
@@ -429,14 +443,14 @@
     sh.hidden = false; $("#sheetBackdrop").hidden = false;
   }
 
-  function listPage({ key, title, sub, list, sorts, subject = true }) {
+  function listPage({ key, title, sub, list, sorts, subject = true, rowFn = row }) {
     const f = getF(key, sorts[0][0]);
     const shown = applyFilters(list, f);
     return {
       html: `${header(title, sub)}${filterBar(key, list, f, sorts, { subject })}
         <div class="result-count">${shown.length} talks</div><div class="list" id="lp"></div>
         ${shown.length ? "" : empty("No matches", "Try loosening the filters.")}`,
-      after() { mountPager("#lp", shown); },
+      after() { mountPager("#lp", shown, { rowFn }); },
     };
   }
 
@@ -818,7 +832,7 @@
     sh.innerHTML = `<div class="grab"></div>
       <div class="sheet-head">${thumb(t)}<div class="row-body"><div class="row-title">${esc(t.t)}</div>${durPill(t)}</div></div>
       ${opt("play", ICON.play, "Play")}
-      ${opt("enqueue", ICON.queue, U.queue.includes(id) ? "Move to end of queue" : "Add to queue")}
+      ${opt("enqueue", ICON.queue, U.queue.includes(id) ? "Remove from queue" : "Add to queue")}
       ${opt("save", U.saved[id] ? ICON.heart : ICON.heartO, U.saved[id] ? "Remove from saved" : "Save")}
       ${opt("similar", ICON.similar, "More like this")}
       ${t.sp.map(([slug, name]) => `<button class="opt" data-act="go" data-href="#/speaker/${encodeURIComponent(slug)}">${ICON.person}More from ${esc(name)}</button>`).join("")}
@@ -850,7 +864,7 @@
     next: playNextInQueue,
     stop: () => { U.now = null; wantPlay = false; clearMedia(video); clearMedia(audio); persist(); rerender(); },
     "play-next": (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); if (!U.now) return play(id); editQueue([id, ...U.queue.filter((x) => x !== id)], "Plays next"); },
-    enqueue: (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); const q = [...U.queue.filter((x) => x !== id), id]; editQueue(q); },
+    enqueue: (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); editQueue(U.queue.includes(id) ? U.queue.filter((x) => x !== id) : [...U.queue, id]); },
     "queue-all": (el) => { const ids = el.dataset.ids.split(",").filter((x) => x !== U.now); editQueue([...U.queue.filter((x) => !ids.includes(x)), ...ids], `${ids.length} talks queued`); },
     "queue-open": openQueue,
     "sr-tab": (el) => { SR.tab = el.dataset.tab; refreshFiltered("search"); $("#view").scrollTop = 0; },
