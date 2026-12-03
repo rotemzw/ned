@@ -573,3 +573,4 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 /* queue open: the player bar stays visible below it */
 .app.has-mini .sheet.q-sheet { bottom: calc(var(--mini-h) + var(--sb)); height: calc(93% - var(--mini-h) - var(--sb)); padding-bottom: 24px; }
 .app:has(.sheet.q-sheet:not([hidden])) .dock.mini { z-index: 42; }
+.row-q.on { color: var(--red); } .row-q svg { width: 22px; height: 22px; }

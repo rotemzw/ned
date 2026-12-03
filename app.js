@@ -223,13 +223,14 @@
   const durPill = (t) => `<span class="views" style="--c:var(${durColor(t.d)})">${fmtClock(t.d)}</span>`;
   const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}${U.watched[t.id] ? `<span class="w-badge">${ICON.check}Watched</span>` : ""}${extra}</div>`;
   const heartBtn = (id) => `<button class="row-heart ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}" aria-label="Save">${U.saved[id] ? ICON.heart : ICON.heartO}</button>`;
+  const queueBtn = (id) => { const on = U.queue.includes(id); return `<button class="row-heart row-q ${on ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}" aria-label="${on ? "Remove from queue" : "Add to queue"}">${on ? ICON.check : ICON.queue}</button>`; };
   const row = (t, opts = {}) => `<div class="row ${opts.why ? "has-why" : ""} ${U.queue.includes(t.id) ? "queued" : ""}" data-act="talk" data-id="${esc(t.id)}">
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
         <div class="row-title">${esc(t.t)}</div>${opts.why ? `<div class="why">${esc(opts.why)}</div>` : ""}
                 ${durPill(t)}
       </div>
-      ${opts.tail ?? `${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
+      ${opts.tail ?? `${opts.queue ? queueBtn(t.id) : heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
     </div>`;
   const tagChip = (k, label = esc(k)) => { const c = colorOf(k); return `<a class="chip tag-c ${LIGHT.has(c) ? "light" : ""}" style="--c:var(${c})" href="#/topic/${encodeURIComponent(k)}">${label}</a>`; };
   const bigCard = (t) => {
@@ -392,7 +393,7 @@
           ${!list.length ? empty(tab === "saved" ? "Nothing saved yet" : "Nothing watched yet", tab === "saved" ? "Tap the heart on any talk to keep it here." : "Talks you finish show up here, and leave Saved.") :
             !shown.length ? empty("No matches", "Try loosening the filters.") : ""}
 `,
-        after() { mountPager("#libList", shown, { chunk: 20 }); },
+        after() { mountPager("#libList", shown, { chunk: 20, rowFn: (t) => row(t, { queue: true }) }); },
       };
     },
 
@@ -558,6 +559,7 @@
       const inQ = U.queue.includes(b.dataset.id);
       b.classList.toggle("on", inQ); b.innerHTML = ICON.queue + (inQ ? "In queue" : "Add to queue");
     });
+    document.querySelectorAll(".row-q").forEach((b) => b.outerHTML = queueBtn(b.dataset.id));
     document.querySelectorAll(".row[data-id], .big-card[data-id]").forEach((n) => n.classList.toggle("queued", U.queue.includes(n.dataset.id)));
     const un = $("#upNext"); if (un) un.innerHTML = upNextBlock();
   }
