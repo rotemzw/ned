@@ -223,7 +223,7 @@
   // ---------- render bits ----------
   const durColor = (d) => (d < 360 ? "--green" : d < 720 ? "--purple" : d < 1080 ? "--orange" : "--red");
   const durPill = (t) => `<span class="views" style="--c:var(${durColor(t.d)})">${fmtClock(t.d)}</span>`;
-  const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}${U.watched[t.id] ? `<span class="w-badge">${ICON.check}Watched</span>` : ""}${extra}</div>`;
+  const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}${extra}</div>`;
   const heartBtn = (id) => `<button class="row-heart ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}" aria-label="Save">${U.saved[id] ? ICON.heart : ICON.heartO}</button>`;
   const queueBtn = (id) => { const on = U.queue.includes(id); return `<button class="row-heart row-q ${on ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}" aria-label="${on ? "Remove from queue" : "Add to queue"}">${on ? ICON.check : ICON.queue}</button>`; };
   const row = (t, opts = {}) => `<div class="row ${opts.why ? "has-why" : ""} ${U.queue.includes(t.id) ? "queued" : ""}" data-act="talk" data-id="${esc(t.id)}">
@@ -361,7 +361,7 @@
               <button class="back" data-act="back" aria-label="Back">${ICON.back}</button>
               <span class="play-big">${ICON.play}</span></div>`}
           <h1 class="talk-title">${esc(t.t)}</h1>
-          <div class="meta">${t.sp.map(([slug, name]) => `<a class="meta-speaker" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}<span>${fmtClock(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
+          <div class="meta">${t.sp.map(([slug, name]) => `<a class="meta-speaker" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}<span>${fmtClock(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span></div>
           <div class="cta-row">
             <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
             <button class="act cta second ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
@@ -557,6 +557,7 @@
   function softRefresh() {
     layoutDock($("#dock").classList.contains("full"));
     if (queueOpen()) $("#sheet").innerHTML = queueSheetHtml();
+    renderQbar();
     document.querySelectorAll('[data-act="enqueue"].act').forEach((b) => {
       const inQ = U.queue.includes(b.dataset.id);
       b.classList.toggle("on", inQ); b.innerHTML = ICON.queue + (inQ ? "In queue" : "Add to queue");
@@ -642,13 +643,13 @@
     if (!t) {
       clearMedia(video); clearMedia(audio); $("#embed").innerHTML = ""; delete $("#embed").dataset.id;
       const nx = BY_ID.get(upcoming()[0]);
-      if (!nx) { dock.hidden = true; dock.classList.remove("ready"); app.classList.remove("has-mini", "player-full"); return; } // nothing at all
+      if (!nx) { dock.hidden = true; dock.classList.remove("ready"); app.classList.remove("has-mini", "player-full"); renderQbar(); return; } // nothing at all
       // Nothing playing but talks queued: the bar shows the next one, ready to play.
       $("#art").style.backgroundImage = `url("${nx.img}")`;
       $("#dockTitle").textContent = nx.t; $("#dockSub").textContent = nx.s;
       dock.hidden = false; dock.classList.remove("full", "empty", "listening", "embed"); dock.classList.add("mini", "ready");
       app.classList.add("has-mini"); app.classList.remove("player-full");
-      syncPlayer();
+      renderQbar(); syncPlayer();
       return;
     }
     const listen = isListen();
@@ -674,7 +675,18 @@
     dock.classList.toggle("mini", !full);
     app.classList.toggle("player-full", full);
     app.classList.toggle("has-mini", !full);
+    renderQbar();
     syncPlayer();
+  }
+  // On the video page the player sits on top, so a slim bar at the bottom shows what's next and opens the queue.
+  function renderQbar() {
+    const bar = $("#qbar"), on = $("#app").classList.contains("player-full");
+    bar.hidden = !on; $("#app").classList.toggle("has-qbar", on);
+    if (!on) return;
+    const n = BY_ID.get(upcoming()[0]);
+    bar.innerHTML = `${n ? `<div class="qb-thumb" style="background-image:url('${esc(n.img)}')"></div>` : ""}
+      <div class="qb-info"><span>${n ? "Up next" : "Queue"}</span><b>${n ? esc(n.t) : "Nothing else queued"}</b></div>
+      <span class="qb-btn">${ICON.queue}</span>`;
   }
 
   function syncPlayer() {
