@@ -510,3 +510,12 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .navbar .nav a .i-f, .navbar .nav a.on .i-o { display: none; }
 .navbar .nav a.on .i-f { display: block; }
 .navbar .nav a .i-o, .navbar .nav a #browseF { fill: none; } .navbar .nav a[data-tab="browse"] .i-f { fill: none; }
+/* nav animation: the label slides open and the icon pops when a tab is picked */
+.navbar .nav a span, .navbar .nav a.on span { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transform: translateX(-6px);
+  transition: max-width .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1); }
+.navbar .nav a.on span { max-width: 90px; opacity: 1; transform: none; }
+.navbar .nav a { gap: 0; transition: color .25s ease, gap .35s ease; }
+.navbar .nav a.on { gap: 7px; }
+.navbar .nav a.on svg { animation: nav-pop .45s cubic-bezier(.3,1.6,.5,1); }
+.navbar .nav a:active svg { transform: scale(.88); }
+@keyframes nav-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
