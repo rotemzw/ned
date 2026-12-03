@@ -258,9 +258,7 @@
       const topTopics = [...TOPIC_COUNT].sort((a, b) => b[1] - a[1]).slice(0, 18).map((x) => x[0]);
       const savedCount = Object.keys(U.saved).length;
       return {
-        html: `<div class="hero-row"><h1 class="hero-title">Ned<br>talks<span class="dot">.</span></h1>
-            <a class="pill-stat" href="#/library">${ICON.heart.replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-3px;color:var(--red)"')} ${savedCount} saved</a></div>
-          <p class="intro">${TALKS.length.toLocaleString()} talks. Save the good ones, queue up the rest.</p>
+        html: `<h1 class="hero-title">Ned<span class="dot">.</span></h1>
           <div class="chips">${topTopics.map((k) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
           <h2 class="h2">Popular right now 🔥</h2>
           <div class="carousel">${recent.map(bigCard).join("")}</div>
@@ -338,7 +336,7 @@
               <button class="back" data-act="back" aria-label="Back">${ICON.back}</button>
               <span class="play-big">${ICON.play}</span></div>`}
           <h1 class="talk-title">${esc(t.t)}</h1>
-          <div class="speakers">${t.sp.map(([slug, name]) => `<a class="speaker-link" href="#/speaker/${encodeURIComponent(slug)}"><span class="av" style="--c:var(${colorOf(name)})">${esc(initials(name))}</span>${esc(name)}</a>`).join("")}</div>
+          <div class="speakers">${t.sp.map(([slug, name]) => `<a class="speaker-link" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}</div>
           <div class="meta"><span>${fmtDur(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
           <div class="cta-row">
             <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
@@ -347,7 +345,7 @@
           ${playing ? `<div id="upNext">${upNextBlock()}</div>` : ""}
           <p class="desc">${esc(t.desc)}${t.desc.length >= 280 ? "…" : ""}</p>
           <div class="topic-chips">${t.k.map((k) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
-          <a class="btn ghost" style="width:100%" href="#/similar/${encodeURIComponent(id)}">${ICON.similar} More like this</a>
+          <a class="btn orange" style="width:100%" href="#/similar/${encodeURIComponent(id)}">${ICON.similar} More like this</a>
           <h2 class="h2">More talks for you</h2>
           <div class="list" id="relList"></div>`,
         after() { mountPager("#relList", rel, { chunk: 10 }); },
@@ -495,15 +493,16 @@
     let body = "";
     if (!total) body = empty("No results", "Try a speaker's name or a subject like “climate”.");
     else if (tab === "all") {
-      if (talks.length) body += `<h2 class="h2">Talks <small><button class="link" data-act="sr-tab" data-tab="talks">See all ${talks.length} in talks</button></small></h2>${talks.slice(0, 5).map((t) => srItem(t, words)).join("")}`;
-      if (people.length) body += `<h2 class="h2">Speakers <small><button class="link" data-act="sr-tab" data-tab="people">See all ${people.length}</button></small></h2>${people.slice(0, 3).map((sp) => spItem(sp, words)).join("")}`;
-      if (tops.length) body += `<h2 class="h2">Topics</h2>${topicChips(tops.slice(0, 12))}`;
+      if (people.length) body += `<h2 class="h2">Speakers <small>${people.length}</small></h2>${people.map((sp) => spItem(sp, words)).join("")}`;
+      if (tops.length) body += `<h2 class="h2">Topics <small>${tops.length}</small></h2>${topicChips(tops)}`;
+      if (talks.length) body += `<h2 class="h2">Talks <small>${talks.length}</small></h2><div class="list" id="srList"></div>`;
     } else if (tab === "people") body = people.map((sp) => spItem(sp, words)).join("");
     else if (tab === "topics") body = topicChips(tops);
     box.innerHTML = `<div class="sr-count">${total.toLocaleString()} result${total === 1 ? "" : "s"} for “${esc(q)}”</div>
       <div class="sr-tabs">${tabs.map(([k, l, n]) => `<button class="${tab === k ? "on" : ""}" data-act="sr-tab" data-tab="${k}">${l}<em>${n}</em></button>`).join("")}</div>
       ${tab === "talks" ? `${filterBar("search", talks, getF("search", "relevance"), SORTS)}<div class="list" id="srList"></div>` : body}`;
     if (tab === "talks") mountPager("#srList", applyFilters(talks, getF("search", "relevance")), { chunk: 12, rowFn: (t) => srItem(t, words) });
+    else if (tab === "all" && talks.length) mountPager("#srList", talks, { chunk: 12, rowFn: (t) => srItem(t, words) }); // every result, loads as you scroll
   }
 
   // ---------- router ----------
@@ -897,6 +896,14 @@
     refreshFiltered(s.dataset.filter);
   });
   $("#sheetBackdrop").addEventListener("click", closeSheet);
+  // Tapping a tab in the nav opens it at the top (and scrolls up if you're already there).
+  $("#nav").addEventListener("click", (e) => {
+    const a = e.target.closest(".nav a");
+    if (!a) return;
+    const target = a.getAttribute("href").slice(1);
+    for (const k of [...scrollMemo.keys()]) if (k.split("?")[0] === target) scrollMemo.delete(k);
+    if (location.hash.split("?")[0] === "#" + target) { e.preventDefault(); $("#view").scrollTo({ top: 0, behavior: "smooth" }); }
+  });
   window.addEventListener("hashchange", () => { closeSheet(); route(); });
 
   // ---------- boot ----------
