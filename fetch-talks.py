@@ -21,6 +21,7 @@ QUERY = """query($after: String) {
       primaryImageSet { url aspectRatioName }
       audioDownload
       nativeDownloads { low }
+      playerData
     }
   }
 }"""
@@ -42,6 +43,19 @@ def thumb(images):
     url = by.get("16x9") or by.get("2x1") or by.get("4x3") or ""
     # pi.tedcdn.com resizes on the fly; small thumbs keep the app fast
     return url + ("?w=640" if url else "")
+
+
+HLS = re.compile(r"^https://hls\.ted\.com/project_masters/(\d+)/manifest\.m3u8(?:\?intro_master_id=(\d+))?$")
+
+
+def hls(player_data):
+    """Short form "4478:9294" of TED's HLS stream address ("" if none)."""
+    try:
+        url = json.loads(player_data or "{}").get("resources", {}).get("hls", {}).get("stream", "")
+    except ValueError:
+        return ""
+    m = HLS.match(url or "")
+    return f"{m.group(1)}:{m.group(2) or ''}" if m else ""
 
 
 def main():
@@ -67,6 +81,8 @@ def main():
                 "desc": desc[:280],
                 # audio for Listen mode: TED's own MP4 (no ads) first, else podcast MP3
                 "a": ((n.get("nativeDownloads") or {}).get("low") or n.get("audioDownload") or ""),
+                # video for the player: TED's adaptive stream (with subtitles)
+                "h": hls(n.get("playerData")),
             })
         print(f"{len(talks)}/{v['totalCount']}", flush=True)
         if not v["pageInfo"]["hasNextPage"]:

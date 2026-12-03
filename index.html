@@ -7,31 +7,55 @@
 <meta name="theme-color" content="#f3efe8">
 <title>Ned</title>
 <meta name="apple-mobile-web-app-title" content="Ned">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <div class="app" id="app">
   <main class="view" id="view"><div class="loading">Loading talks…</div></main>
 
   <div class="dock" id="dock" hidden>
-    <div class="dock-video" id="dockVideo"></div>
+    <div class="mini-prog" id="miniProg"></div>
+    <div class="dock-video" id="dockVideo">
+      <video id="video" playsinline preload="metadata" x-webkit-airplay="allow"></video>
+      <div class="art" id="art"></div>
+      <div class="embed" id="embed"></div>
+      <div class="pl">
+        <button class="pl-big pp" data-act="toggle" aria-label="Play or pause"></button>
+        <div class="pl-end" id="plEnd"></div>
+        <div class="pl-bar">
+          <input type="range" id="seekBar" min="0" max="0" step="1" value="0" aria-label="Position">
+          <div class="pl-row">
+            <button class="pl-btn pp" data-act="toggle" aria-label="Play or pause"></button>
+            <button class="pl-btn" data-act="seek" data-s="-10" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.5" font-size="7" font-weight="700" text-anchor="middle" font-family="sans-serif">10</text></svg></button>
+            <button class="pl-btn" data-act="seek" data-s="10" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.5" font-size="7" font-weight="700" text-anchor="middle" font-family="sans-serif">10</text></svg></button>
+            <button class="pl-btn" id="muteBtn" data-act="mute" aria-label="Sound on or off"></button>
+            <span class="pl-time" id="tCur">0:00 / 0:00</span>
+            <span class="pl-sp"></span>
+            <button class="pl-btn pl-txt" id="ccBtn" data-act="cc" aria-label="Subtitles">CC</button>
+            <button class="pl-btn pl-txt" id="speedBtn" data-act="speed" aria-label="Playback speed">1×</button>
+            <button class="pl-btn" id="fsBtn" data-act="fullscreen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="dock-info" data-act="open-now">
       <div class="dock-title" id="dockTitle"></div>
       <div class="dock-sub" id="dockSub"></div>
     </div>
     <button class="icon-btn pp dock-pp" data-act="toggle" aria-label="Play or pause"></button>
-    <button class="icon-btn dock-next" data-act="next" title="Next in queue" aria-label="Next in queue">
-      <svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7V5zm10 0h2v14h-2z"/></svg>
-    </button>
     <button class="dock-q" data-act="queue-open" aria-label="Up next">
-      <svg viewBox="0 0 24 24"><path d="M3 5h13v2H3zm0 6h13v2H3zm0 6h8v2H3zm15-4 5 3.5-5 3.5z"/></svg><b id="dockQCount"></b>
+      <svg viewBox="0 0 24 24"><path d="M3 5h13v2H3zm0 6h13v2H3zm0 6h8v2H3zm15-4 5 3.5-5 3.5z"/></svg>
     </button>
   </div>
 
-  <nav class="nav" id="nav">
+  <nav class="navbar" id="nav">
+    <div class="nav">
     <a href="#/home" data-tab="home" aria-label="Home">
       <svg viewBox="0 0 24 24"><path d="M12 3 3 10.5V21h6.5v-6h5v6H21V10.5z"/></svg><span>Home</span>
     </a>
@@ -41,6 +65,10 @@
     <a href="#/library" data-tab="library" aria-label="Library">
       <svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg><span>Library</span>
     </a>
+    </div>
+    <button class="nav-q" data-act="queue-open" aria-label="Queue">
+      <svg viewBox="0 0 24 24"><path d="M3 5h13v2H3zm0 6h13v2H3zm0 6h8v2H3zm15-4 5 3.5-5 3.5z"/></svg><b id="navQCount"></b>
+    </button>
   </nav>
 
   <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
@@ -54,6 +82,6 @@
     Math.min(1, (innerHeight - 48) / 852, (innerWidth - 48) / 393));
   addEventListener("resize", fit); fit();
 </script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

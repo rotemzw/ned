@@ -36,6 +36,10 @@
     skip: '<svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7V5zm10 0h2v14h-2z"/></svg>',
     back15: '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.5" font-size="7" font-weight="700" text-anchor="middle" font-family="sans-serif">15</text></svg>',
     fwd15: '<svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.5" font-size="7" font-weight="700" text-anchor="middle" font-family="sans-serif">15</text></svg>',
+    volume: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
+    muted: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm18.6 6.2L19.4 13l2.2-2.2-1.4-1.4L18 11.6l-2.2-2.2-1.4 1.4 2.2 2.2-2.2 2.2 1.4 1.4 2.2-2.2 2.2 2.2z"/></svg>',
+    replay: '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
+    grip: '<svg viewBox="0 0 24 24"><path d="M8 5h3v3H8zm5 0h3v3h-3zM8 10.5h3v3H8zm5 0h3v3h-3zM8 16h3v3H8zm5 0h3v3h-3z"/></svg>',
     search: '<svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.8 4.8-1.4 1.4-4.8-4.8A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>',
   };
 
@@ -49,7 +53,7 @@
     watched: store.get("watched", {}), // id -> timestamp
     queue: store.get("queue", []),     // upcoming ids
     now: store.get("now", null),       // currently playing id
-    mode: store.get("mode", "watch"),  // how it plays: "watch" (TED video player) or "listen" (audio only, keeps playing in background)
+    mode: "watch",                     // always video; audio takes over by itself when the phone is locked
   };
   const persist = () => { for (const k of ["saved", "watched", "queue", "now", "mode"]) store.set(k, U[k]); updateBadge(); };
 
@@ -147,13 +151,12 @@
     Object.keys(U.saved).forEach((id) => bump(id, 2));
     Object.keys(U.watched).forEach((id) => bump(id, 1));
     const now = Date.now();
-    return TALKS.map((t) => {
+    return TALKS.filter((t) => !U.saved[t.id] && !U.watched[t.id]).map((t) => {
       let s = 0.8 * Math.log10(t.v + 10) + Math.random() * 3.2;
       const age = (now - Date.parse(t.p)) / 864e5;
       if (age < 60) s += 1.5;
       let aff = 0; for (const k of t.k) aff += (taste.get(k) || 0) * (IDF.get(k) || 0);
       s += Math.min(aff / 6, 3);
-      if (U.watched[t.id]) s -= 4;
       return [s, t];
     }).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   }
@@ -194,15 +197,17 @@
   }
 
   // ---------- render bits ----------
-  const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}<span class="dur">${fmtClock(t.d)}</span>${U.watched[t.id] ? '<span class="seen"></span>' : ""}${extra}</div>`;
+  const durColor = (d) => (d < 360 ? "--green" : d < 720 ? "--purple" : d < 1080 ? "--orange" : "--red");
+  const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}<span class="dur" style="--c:var(${durColor(t.d)})">${fmtClock(t.d)}</span>${U.watched[t.id] ? `<span class="w-badge">${ICON.check}Watched</span>` : ""}${extra}</div>`;
+  const heartBtn = (id) => `<button class="row-heart ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}" aria-label="Save">${U.saved[id] ? ICON.heart : ICON.heartO}</button>`;
   const row = (t, opts = {}) => `<div class="row" data-act="talk" data-id="${esc(t.id)}">
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
         <div class="row-title">${esc(t.t)}</div>
-        <div class="row-sub">${esc(t.s)} · ${fmtDur(t.d)}</div>
-        <span class="views" style="--c:var(${viewColor(t.v)})">${fmtViews(t.v)} views</span>
+        <div class="row-sub">${esc(t.s)} · ${fmtViews(t.v)} views</div>
+        <span class="views" style="--c:var(${durColor(t.d)})">${fmtDur(t.d)}</span>
       </div>
-      ${opts.tail ?? `<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
+      ${opts.tail ?? `${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
     </div>`;
   const bigCard = (t) => {
     const c = colorOf(t.k[0]);
@@ -217,7 +222,7 @@
   const empty = (title, text) => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
 
   // Endless list: renders rows in chunks as you scroll.
-  let pager = null;
+  let pager = null, pagerMore = null;
   function mountPager(containerSel, source, { chunk = 15, rowFn = row } = {}) {
     const box = $(containerSel);
     if (!box) return;
@@ -227,15 +232,21 @@
     box.after(sentinel);
     const more = () => {
       const items = typeof source === "function" ? source(i, chunk) : source.slice(i, i + chunk);
-      if (!items.length) { sentinel.textContent = i ? "That's everything" : ""; obs.disconnect(); return; }
+      if (!items.length) { sentinel.textContent = i ? "That's everything" : ""; obs.disconnect(); return false; }
       box.insertAdjacentHTML("beforeend", items.map((t) => rowFn(t)).join(""));
       i += items.length;
       sentinel.textContent = "Loading more…";
+      return true;
     };
     const obs = new IntersectionObserver((e) => { if (e[0].isIntersecting) more(); }, { root: $("#view"), rootMargin: "600px" });
     obs.observe(sentinel);
     more();
-    pager = obs;
+    pager = obs; pagerMore = more;
+  }
+  // Render enough list rows that the page can scroll back to where you were.
+  function fillTo(y) {
+    const v = $("#view");
+    for (let g = 0; pagerMore && v.scrollHeight - v.clientHeight < y && g < 300; g++) if (!pagerMore()) break;
   }
 
   // ---------- pages ----------
@@ -243,7 +254,7 @@
   const PAGES = {
     home() {
       FEED ||= buildFeed();
-      const recent = TALKS.filter((t) => (Date.now() - Date.parse(t.p)) / 864e5 < 120).sort((a, b) => b.v - a.v).slice(0, 10);
+      const recent = TALKS.filter((t) => !U.saved[t.id] && !U.watched[t.id] && (Date.now() - Date.parse(t.p)) / 864e5 < 120).sort((a, b) => b.v - a.v).slice(0, 10);
       const topTopics = [...TOPIC_COUNT].sort((a, b) => b[1] - a[1]).slice(0, 18).map((x) => x[0]);
       const savedCount = Object.keys(U.saved).length;
       return {
@@ -323,25 +334,17 @@
       const inQueue = U.queue.includes(id);
       return {
         html: `${playing ? `<button class="back talk-top-back" data-act="back" aria-label="Back">${ICON.back}</button>` :
-          `<div class="poster" style="background-image:url('${esc(t.img)}')" data-act="play" data-id="${esc(id)}" data-mode="watch">
+          `<div class="poster" style="background-image:url('${esc(t.img)}')" data-act="play" data-id="${esc(id)}">
               <button class="back" data-act="back" aria-label="Back">${ICON.back}</button>
               <span class="play-big">${ICON.play}</span></div>`}
           <h1 class="talk-title">${esc(t.t)}</h1>
           <div class="speakers">${t.sp.map(([slug, name]) => `<a class="speaker-link" href="#/speaker/${encodeURIComponent(slug)}"><span class="av" style="--c:var(${colorOf(name)})">${esc(initials(name))}</span>${esc(name)}</a>`).join("")}</div>
           <div class="meta"><span>${fmtDur(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
-          <div class="play-row">
-            ${playing ? `<button class="btn" data-act="next" ${U.queue.length ? "" : "disabled"}>${ICON.skip} Next in queue</button>
-                ${t.a ? `<button class="btn ghost" data-act="play" data-id="${esc(id)}" data-mode="${U.mode === "listen" ? "watch" : "listen"}">${U.mode === "listen" ? ICON.play + " Watch instead" : ICON.headphones + " Listen instead"}</button>` : ""}`
-              : `<button class="btn" data-act="play" data-id="${esc(id)}" data-mode="watch">${ICON.play} Watch</button>
-                ${t.a ? `<button class="btn listen" data-act="play" data-id="${esc(id)}" data-mode="listen">${ICON.headphones} Listen</button>` : ""}`}
+          <div class="cta-row">
+            <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
+            <button class="act cta ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
           </div>
-          ${t.a ? "" : `<div class="row-sub" style="margin-top:6px">No audio-only version from TED yet — Watch only.</div>`}
-          <div class="actions">
-            <button class="act" data-act="play-next" data-id="${esc(id)}">${ICON.next}Play next</button>
-            <button class="act ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
-            <button class="act ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
-          </div>
-          ${playing ? upNextBlock() : ""}
+          ${playing ? `<div id="upNext">${upNextBlock()}</div>` : ""}
           <p class="desc">${esc(t.desc)}${t.desc.length >= 280 ? "…" : ""}</p>
           <div class="topic-chips">${t.k.map((k) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
           <a class="btn ghost" style="width:100%" href="#/similar/${encodeURIComponent(id)}">${ICON.similar} More like this</a>
@@ -365,7 +368,7 @@
             <button class="${tab === "watched" ? "on" : ""}" data-act="go" data-href="#/library?tab=watched">Watched<em>${nw}</em></button></div>
           ${list.length ? filterBar(key, list, f, SORTS_LIB) + `<div class="result-count">${shown.length} of ${list.length} talks</div>` : ""}
           <div class="list" id="libList"></div>
-          ${!list.length ? empty(tab === "saved" ? "Nothing saved yet" : "Nothing watched yet", tab === "saved" ? "Tap the heart on any talk to keep it here." : "Talks you play show up here.") :
+          ${!list.length ? empty(tab === "saved" ? "Nothing saved yet" : "Nothing watched yet", tab === "saved" ? "Tap the heart on any talk to keep it here." : "Talks you finish show up here, and leave Saved.") :
             !shown.length ? empty("No matches", "Try loosening the filters.") : ""}
           ${tab === "watched" && nw ? `<div class="btn-row"><button class="btn ghost" data-act="clear-watched">Clear watch history</button></div>` : ""}`,
         after() { mountPager("#libList", shown, { chunk: 20 }); },
@@ -383,22 +386,43 @@
   function queueSheetHtml() {
     const now = U.now && BY_ID.get(U.now);
     const q = U.queue.map((id) => BY_ID.get(id)).filter(Boolean);
-    const total = q.reduce((x, t) => x + t.d, 0);
-    return `<div class="grab"></div>
-      <div class="q-head"><h2 class="page-title">Up next</h2><span class="row-sub">${q.length ? `${q.length} talk${q.length > 1 ? "s" : ""} · ${fmtDur(total)}` : ""}</span>
-        <button class="back" data-act="sheet-close" aria-label="Close">${ICON.down}</button></div>
-      <div class="seg"><button class="${U.mode === "watch" ? "on" : ""}" data-act="set-mode" data-mode="watch">${ICON.play} Watch</button>
-        <button class="${U.mode === "listen" ? "on" : ""}" data-act="set-mode" data-mode="listen">${ICON.headphones} Listen</button></div>
-      ${now ? `<div class="now-card" data-act="talk" data-id="${esc(now.id)}">${thumb(now)}<div class="row-body"><span class="label">Now playing</span><div class="row-title">${esc(now.t)}</div><div class="row-sub">${esc(now.s)}</div></div></div>` : ""}
-      ${q.length ? `<div class="list">${q.map((t, i) => row(t, {
-        lead: `<span class="q-num">${i + 1}</span>`,
-        tail: `<div class="q-ctrl"><button data-act="q-up" data-i="${i}" aria-label="Move up">${ICON.up}</button><button data-act="q-down" data-i="${i}" aria-label="Move down">${ICON.down}</button></div><button class="more-btn" data-act="q-remove" data-i="${i}" aria-label="Remove">${ICON.x}</button>`,
-      })).join("")}</div>` : empty("Nothing up next", "Use “Add to queue” or “Play next” on any talk.")}
-      <div class="btn-row">
-        ${q.length ? `<button class="btn" data-act="next">${ICON.skip} ${now ? "Skip to next" : "Start queue"}</button><button class="btn ghost" data-act="q-clear">Clear</button>` : ""}
-        ${now ? `<button class="btn ghost" data-act="stop">${ICON.x} Close player</button>` : ""}
+    const total = q.reduce((x, t) => x + t.d, 0) + (now ? now.d : 0);
+    const qrow = (t, playing) => `<div class="q-row ${playing ? "playing" : ""}" data-act="${playing ? "talk" : "q-play"}" data-id="${esc(t.id)}">
+        ${playing ? '<span class="eq" aria-label="Playing now"><i></i><i></i><i></i></span>' : `<span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>`}
+        ${thumb(t)}
+        <div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)} · ${fmtDur(t.d)}</div></div>
+        ${playing ? "" : `<button class="more-btn" data-act="q-remove" data-id="${esc(t.id)}" aria-label="Remove">${ICON.x}</button>`}
       </div>`;
+    return `<div class="grab"></div>
+      <div class="q-head"><h2 class="page-title">Queue</h2><span class="row-sub">${now || q.length ? `${q.length + (now ? 1 : 0)} talks · ${fmtDur(total)}` : ""}</span>
+        <button class="back" data-act="sheet-close" aria-label="Close">${ICON.down}</button></div>
+      ${now || q.length ? `<div class="q-list" id="qList">${now ? qrow(now, true) : ""}${q.map((t) => qrow(t, false)).join("")}</div>`
+        : empty("Your queue is empty", "Tap “Add to queue” on any talk.")}`;
   }
+  // Drag the handle to reorder: the row follows your finger and swaps with the rows it passes.
+  document.addEventListener("pointerdown", (e) => {
+    const h = e.target.closest(".q-handle");
+    if (!h) return;
+    e.preventDefault();
+    const rowEl = h.closest(".q-row"), list = rowEl.parentElement;
+    rowEl.classList.add("dragging");
+    h.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      for (const other of list.querySelectorAll(".q-row:not(.playing):not(.dragging)")) {
+        const r = other.getBoundingClientRect(), mid = r.top + r.height / 2;
+        const before = rowEl.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING;
+        if (before && ev.clientY < mid) { list.insertBefore(rowEl, other); break; }
+        if (!before && ev.clientY > mid) { other.after(rowEl); }
+      }
+    };
+    const up = () => {
+      h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
+      rowEl.classList.remove("dragging");
+      const order = [...list.querySelectorAll(".q-row:not(.playing)")].map((r) => r.dataset.id);
+      if (order.join() !== U.queue.join()) { U.queue = order; persist(); softRefresh(); }
+    };
+    h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+  });
   const queueOpen = () => $("#sheet").classList.contains("q-sheet") && !$("#sheet").hidden;
   function openQueue() {
     const sh = $("#sheet");
@@ -417,10 +441,37 @@
     };
   }
 
+  // Search results laid out like TED's: count, tabs, sections, highlighted matches.
+  const SR = { q: "", tab: "all" };
+  function highlight(text, words) {
+    const h = esc(text);
+    if (!words.length) return h;
+    const re = new RegExp("(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+    return h.split(/(&[^;\s]+;)/).map((part, i) => (i % 2 ? part : part.replace(re, "<mark>$1</mark>"))).join("");
+  }
+  function ago(p) {
+    const d = (Date.now() - Date.parse(p)) / 864e5;
+    if (d < 1) return "today";
+    if (d < 30) return `${Math.floor(d)} day${d < 2 ? "" : "s"} ago`;
+    if (d < 365) return `${Math.floor(d / 30)} month${d < 60 ? "" : "s"} ago`;
+    return `${Math.floor(d / 365)} year${d < 730 ? "" : "s"} ago`;
+  }
+  const srItem = (t, words) => `<div class="sr-item" data-act="talk" data-id="${esc(t.id)}">
+      <div class="sr-head"><div class="sr-title">${highlight(t.t, words)}</div>${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button></div>
+      <div class="sr-body">${thumb(t)}<div class="sr-text">
+        ${t.desc ? `<p class="sr-desc">${highlight(t.desc, words)}</p>` : ""}
+        <div class="sr-meta">${highlight(t.s, words)} · ${fmtViews(t.v)} plays · ${ago(t.p)}</div>
+      </div></div>
+    </div>`;
+  const spItem = (sp, words) => {
+    const v = sp.talks.reduce((x, t) => x + t.v, 0);
+    return `<a class="sp-row" href="#/speaker/${encodeURIComponent(sp.slug)}"><span class="av" style="--c:var(${colorOf(sp.name)})">${esc(initials(sp.name))}</span>
+      <div><b>${highlight(sp.name, words)}</b><span class="row-sub">${sp.talks.length} talk${sp.talks.length > 1 ? "s" : ""} · ${fmtViews(v)} plays</span></div></a>`;
+  };
   function renderSearch(q, topics) {
     const box = $("#results");
     if (pager) pager.disconnect();
-    box.nextElementSibling?.classList.contains("sentinel") && box.nextElementSibling.remove();
+    pager = null; pagerMore = null;
     if (!q) {
       box.innerHTML = `<h2 class="h2">Subjects</h2><div class="topic-grid">${topics.map(([k, c]) => {
         const col = colorOf(k);
@@ -430,14 +481,29 @@
       mountPager("#srList", [...TALKS].sort((a, b) => b.v - a.v), { chunk: 15 });
       return;
     }
-    const all = search(q);
-    const key = "search";
-    const f = getF(key, "relevance");
-    const shown = applyFilters(all, f);
-    box.innerHTML = `${all.length ? filterBar(key, all, f, SORTS) : ""}
-      <div class="result-count">${shown.length} result${shown.length === 1 ? "" : "s"} for “${esc(q)}”</div>
-      <div class="list" id="srList"></div>${all.length ? "" : empty("No talks found", "Try a speaker's name or a subject like “climate”.")}`;
-    mountPager("#srList", shown, { chunk: 15 });
+    if (q !== SR.q) { SR.q = q; SR.tab = "all"; }
+    const words = q.split(/\s+/).filter((w) => w.length > 1);
+    const nq = norm(q), toks = nq.split(/\s+/).filter(Boolean);
+    const talks = search(q);
+    const people = [...SPEAKERS.values()].filter((sp) => { const n = norm(sp.name); return toks.every((x) => n.includes(x)); })
+      .sort((a, b) => b.talks.length - a.talks.length);
+    const tops = [...TOPIC_COUNT].filter(([k]) => norm(k).includes(nq)).sort((a, b) => b[1] - a[1]);
+    const total = talks.length + people.length + tops.length;
+    const tab = SR.tab;
+    const tabs = [["all", "All results", total], ["talks", "Talks", talks.length], ["people", "Speakers", people.length], ["topics", "Topics", tops.length]];
+    const topicChips = (list) => `<div class="topic-chips">${list.map(([k, c]) => `<a class="chip" href="#/topic/${encodeURIComponent(k)}">${highlight(k, words)} · ${c}</a>`).join("")}</div>`;
+    let body = "";
+    if (!total) body = empty("No results", "Try a speaker's name or a subject like “climate”.");
+    else if (tab === "all") {
+      if (talks.length) body += `<h2 class="h2">Talks <small><button class="link" data-act="sr-tab" data-tab="talks">See all ${talks.length} in talks</button></small></h2>${talks.slice(0, 5).map((t) => srItem(t, words)).join("")}`;
+      if (people.length) body += `<h2 class="h2">Speakers <small><button class="link" data-act="sr-tab" data-tab="people">See all ${people.length}</button></small></h2>${people.slice(0, 3).map((sp) => spItem(sp, words)).join("")}`;
+      if (tops.length) body += `<h2 class="h2">Topics</h2>${topicChips(tops.slice(0, 12))}`;
+    } else if (tab === "people") body = people.map((sp) => spItem(sp, words)).join("");
+    else if (tab === "topics") body = topicChips(tops);
+    box.innerHTML = `<div class="sr-count">${total.toLocaleString()} result${total === 1 ? "" : "s"} for “${esc(q)}”</div>
+      <div class="sr-tabs">${tabs.map(([k, l, n]) => `<button class="${tab === k ? "on" : ""}" data-act="sr-tab" data-tab="${k}">${l}<em>${n}</em></button>`).join("")}</div>
+      ${tab === "talks" ? `${filterBar("search", talks, getF("search", "relevance"), SORTS)}<div class="list" id="srList"></div>` : body}`;
+    if (tab === "talks") mountPager("#srList", applyFilters(talks, getF("search", "relevance")), { chunk: 12, rowFn: (t) => srItem(t, words) });
   }
 
   // ---------- router ----------
@@ -449,110 +515,269 @@
     const params = new URLSearchParams(qs || "");
     const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
     const name = PAGES[parts[0]] ? parts[0] : "home";
-    if (pager) { pager.disconnect(); pager = null; }
-    if (name === "home" && parts[0] !== "home" && !raw.startsWith("/home")) { /* default */ }
+    if (pager) { pager.disconnect(); pager = null; pagerMore = null; }
     const page = PAGES[name](params, parts[1]);
     const view = $("#view");
     view.innerHTML = page.html;
     page.after?.();
-    view.scrollTop = scrollMemo.get(raw) || 0;
+    const y = scrollMemo.get(raw) || 0;
+    fillTo(y); view.scrollTop = y;
     const tab = { talk: null, similar: null, speaker: null, topic: "browse" }[name] ?? name;
     document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
     layoutDock(name === "talk" && parts[1] === U.now);
   }
   $("#view").addEventListener("scroll", () => scrollMemo.set(location.hash.slice(1) || "/home", $("#view").scrollTop), { passive: true });
-  const rerender = () => { const v = $("#view"), top = v.scrollTop; route(); v.scrollTop = top; if (queueOpen()) $("#sheet").innerHTML = queueSheetHtml(); };
+  const rerender = () => { const v = $("#view"), top = v.scrollTop; route(); fillTo(top); v.scrollTop = top; if (queueOpen()) $("#sheet").innerHTML = queueSheetHtml(); };
+  // Small updates without rebuilding the page (keeps your scroll position).
+  function softRefresh() {
+    layoutDock($("#dock").classList.contains("full"));
+    if (queueOpen()) $("#sheet").innerHTML = queueSheetHtml();
+    document.querySelectorAll('[data-act="enqueue"].act').forEach((b) => {
+      const inQ = U.queue.includes(b.dataset.id);
+      b.classList.toggle("on", inQ); b.innerHTML = ICON.queue + (inQ ? "In queue" : "Add to queue");
+    });
+    const un = $("#upNext"); if (un) un.innerHTML = upNextBlock();
+  }
+  function updateSavedUi(id) {
+    const on = !!U.saved[id];
+    document.querySelectorAll(`[data-act="save"][data-id="${CSS.escape(id)}"]`).forEach((b) => {
+      b.classList.toggle("on", on);
+      b.innerHTML = (on ? ICON.heart : ICON.heartO) + (b.classList.contains("act") ? (on ? "Saved" : "Save") : "");
+    });
+    const pill = $(".pill-stat"); if (pill) pill.lastChild.textContent = ` ${Object.keys(U.saved).length} saved`;
+  }
 
   // ---------- player ----------
-  const audio = $("#audio");
-  let loadedKey = null;
+  // One <video> for watching (TED's adaptive stream, with subtitles) and one <audio> for Listen mode.
+  // Talks start from your tap, so they play with sound. When a talk ends nothing starts by itself.
+  const audio = $("#audio"), video = $("#video");
+  const RATES = [1, 1.25, 1.5, 1.75, 2, 0.75];
+  let rate = store.get("rate", 1), ccLang = store.get("cc", ""), hls = null;
+  // Only Apple browsers really play HLS natively (others may claim "maybe" and then fail).
+  const ua = navigator.userAgent;
+  const isApple = /iP(hone|ad|od)/.test(ua) || (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|Android/.test(ua));
+  const nativeHls = isApple && !!video.canPlayType("application/vnd.apple.mpegurl");
+  const streamUrl = (t) => {
+    if (!t.h) return "";
+    const [pm, intro] = t.h.split(":");
+    return `https://hls.ted.com/project_masters/${pm}/manifest.m3u8${intro ? "?intro_master_id=" + intro : ""}`;
+  };
+  function loadHlsLib() { // only for browsers without built-in HLS (iPhone has it)
+    if (nativeHls) return Promise.resolve(null);
+    return (loadHlsLib.p ||= new Promise((res) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
+      sc.onload = () => res(window.Hls); sc.onerror = () => res(null);
+      document.head.append(sc);
+    }));
+  }
+  loadHlsLib();
+  let bgAudio = false, wantPlay = false; // bgAudio: phone locked/app left, the talk continues as audio
+  const isListen = () => bgAudio;
+  const media = () => (bgAudio ? audio : video);
+
+  function clearMedia(m) {
+    if (m === video && hls) { hls.destroy(); hls = null; }
+    if (!m.dataset.id) return;
+    m.pause(); m.removeAttribute("src"); m.load(); delete m.dataset.id;
+  }
+  async function loadMedia(t, mode, { autoplay = false, at = 0 } = {}) {
+    const m = mode === "listen" ? audio : video;
+    clearMedia(mode === "listen" ? video : audio);
+    clearMedia(m);
+    m.dataset.id = t.id; m.muted = false;
+    $("#dock").classList.remove("ended");
+    if (at) m.addEventListener("loadedmetadata", () => { m.currentTime = at; }, { once: true });
+    const url = mode === "watch" ? streamUrl(t) : "";
+    if (!url) m.src = t.a || "";
+    else if (nativeHls) m.src = url;
+    else {
+      const Hls = await loadHlsLib();
+      if (m.dataset.id !== t.id) return;
+      if (Hls && Hls.isSupported()) {
+        hls = new Hls({ capLevelToPlayerSize: true });
+        hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, applyCc);
+        hls.loadSource(url); hls.attachMedia(m);
+      } else m.src = t.a || "";
+    }
+    m.defaultPlaybackRate = m.playbackRate = rate;
+    if (autoplay) m.play().catch(() => {});
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t.t, artist: t.s, album: "Ned",
+        artwork: t.img ? [{ src: t.img, sizes: "640x360", type: "image/jpeg" }] : [] });
+    }
+    syncPlayer();
+  }
+
   function layoutDock(full) {
     const dock = $("#dock"), app = $("#app");
     const t = U.now && BY_ID.get(U.now);
-    $("#dockQCount").textContent = U.queue.length || "";
     if (!t) {
-      stopAudio();
-      const first = U.queue.length && BY_ID.get(U.queue[0]);
-      if (!first) { dock.hidden = true; app.classList.remove("has-mini", "player-full"); $("#dockVideo").innerHTML = ""; loadedKey = null; return; }
-      // Nothing playing but talks are queued: show a "start queue" bar.
-      if (loadedKey !== "idle" + first.id) { $("#dockVideo").innerHTML = `<img src="${esc(first.img)}" alt="">`; loadedKey = "idle" + first.id; }
-      $("#dockTitle").textContent = `${U.queue.length} talk${U.queue.length > 1 ? "s" : ""} in queue`;
-      $("#dockSub").textContent = "Next: " + first.t;
-      $(".dock-next").disabled = false;
-      dock.className = "dock mini idle"; dock.hidden = false;
-      app.classList.add("has-mini"); app.classList.remove("player-full");
+      clearMedia(video); clearMedia(audio); $("#embed").innerHTML = ""; delete $("#embed").dataset.id;
+      dock.hidden = true; app.classList.remove("has-mini", "player-full");
       return;
     }
-    dock.classList.remove("idle");
-    const listen = U.mode === "listen" && !!t.a;
-    if (loadedKey !== t.id + listen) {
-      $("#dockVideo").innerHTML = listen
-        ? `<div class="listen" style="background-image:url('${esc(t.img)}')">
-             <div class="listen-ctrls">
-               <button class="icon-btn" data-act="seek" data-s="-15" aria-label="Back 15 seconds">${ICON.back15}</button>
-               <button class="icon-btn pp" data-act="toggle" aria-label="Play or pause"></button>
-               <button class="icon-btn" data-act="seek" data-s="15" aria-label="Forward 15 seconds">${ICON.fwd15}</button>
-             </div>
-             <div class="listen-bar"><span id="tCur">0:00</span><input id="seekBar" type="range" min="0" max="${t.d}" step="1" value="0" aria-label="Position"><span>${fmtClock(t.d)}</span></div>
-           </div>`
-        : `<iframe src="https://embed.ted.com/talks/${encodeURIComponent(t.id)}?autoplay=true" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="${esc(t.t)}"></iframe>`;
-      loadedKey = t.id + listen;
-      if (listen) { if (audio.dataset.id !== t.id) loadAudio(t); syncAudioUi(); }
-      else stopAudio();
+    const listen = isListen();
+    const embed = !t.h && !t.a; // a few talks only exist in TED's own player
+    if (embed) {
+      clearMedia(video); clearMedia(audio);
+      if ($("#embed").dataset.id !== t.id) {
+        $("#embed").innerHTML = `<iframe src="https://embed.ted.com/talks/${encodeURIComponent(t.id)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="${esc(t.t)}"></iframe>`;
+        $("#embed").dataset.id = t.id;
+      }
+    } else {
+      if ($("#embed").dataset.id) { $("#embed").innerHTML = ""; delete $("#embed").dataset.id; }
+      if (media().dataset.id !== t.id) loadMedia(t, listen ? "listen" : "watch");
     }
+    $("#art").style.backgroundImage = `url("${t.img}")`;
+    dock.classList.remove("idle");
     dock.classList.toggle("listening", listen);
+    dock.classList.toggle("embed", embed);
     $("#dockTitle").textContent = t.t;
     $("#dockSub").textContent = t.s;
-    $(".dock-next").disabled = !U.queue.length;
     dock.hidden = false;
     dock.classList.toggle("full", full);
     dock.classList.toggle("mini", !full);
     app.classList.toggle("player-full", full);
     app.classList.toggle("has-mini", !full);
+    syncPlayer();
   }
 
-  // ---------- audio (Listen mode) ----------
-  function loadAudio(t) {
-    audio.src = t.a; audio.dataset.id = t.id;
-    if ("mediaSession" in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t.t, artist: t.s, album: "Ned",
-        artwork: t.img ? [{ src: t.img, sizes: "640x360", type: "image/jpeg" }] : [] });
-    }
-  }
-  function stopAudio() {
-    if (!audio.dataset.id) return;
-    audio.pause(); audio.removeAttribute("src"); audio.load(); delete audio.dataset.id;
-  }
-  function syncAudioUi() {
-    const playingNow = !audio.paused;
-    document.querySelectorAll(".pp").forEach((b) => (b.innerHTML = playingNow ? ICON.pause : ICON.play));
+  function syncPlayer() {
+    const m = media(), t = U.now && BY_ID.get(U.now);
+    const dur = isFinite(m.duration) && m.duration > 0 ? m.duration : t?.d || 0;
+    const cur = m.currentTime || 0;
+    document.querySelectorAll(".pp").forEach((b) => (b.innerHTML = m.paused ? ICON.play : ICON.pause));
     const bar = $("#seekBar");
-    if (bar && !bar.matches(":active")) bar.value = Math.floor(audio.currentTime || 0);
-    const cur = $("#tCur"); if (cur) cur.textContent = fmtClock(Math.floor(audio.currentTime || 0));
+    if (!bar.matches(":active")) { bar.max = Math.floor(dur); bar.value = Math.floor(cur); }
+    bar.style.setProperty("--p", dur ? (bar.value / dur) * 100 + "%" : "0%");
+    $("#tCur").textContent = `${fmtClock(Math.floor(cur))} / ${fmtClock(Math.floor(dur))}`;
+    $("#muteBtn").innerHTML = m.muted ? ICON.muted : ICON.volume;
+    $("#speedBtn").textContent = rate + "×";
+    $("#ccBtn").classList.toggle("on", !!ccLang);
+    $("#dock").classList.toggle("paused", m.paused);
+    $("#miniProg").style.width = dur ? (cur / dur) * 100 + "%" : "0";
   }
-  ["play", "pause", "timeupdate", "loadedmetadata"].forEach((ev) => audio.addEventListener(ev, syncAudioUi));
-  audio.addEventListener("ended", () => { if (U.queue.length) playNextInQueue(); else syncAudioUi(); });
-  document.addEventListener("input", (e) => { if (e.target.id === "seekBar") audio.currentTime = +e.target.value; });
+  for (const m of [audio, video]) {
+    ["play", "pause", "timeupdate", "loadedmetadata", "volumechange", "ratechange"].forEach((ev) => m.addEventListener(ev, syncPlayer));
+    m.addEventListener("play", () => $("#dock").classList.remove("ended"));
+    m.addEventListener("ended", onEnded);
+    m.addEventListener("timeupdate", () => { // 90% through counts as watched
+      if (U.now && m.dataset.id === U.now && m.duration > 0 && m.currentTime / m.duration >= 0.9) markWatched(U.now);
+    });
+  }
+  document.addEventListener("input", (e) => {
+    if (e.target.id !== "seekBar") return;
+    media().currentTime = +e.target.value; syncPlayer(); pokeControls();
+  });
+
+  // Watched talks leave Saved and move to Watched.
+  function markWatched(id) {
+    if (U.watched[id]) return;
+    U.watched[id] = Date.now(); delete U.saved[id];
+    persist(); updateSavedUi(id);
+  }
+  // End of a talk: the next one in the queue starts by itself.
+  function onEnded() {
+    if (U.now) markWatched(U.now);
+    if (U.queue.length) return playNextInQueue();
+    wantPlay = false; showEnded();
+  }
+  // Leaving the app or locking the phone: browsers pause video, so continue the same talk as audio.
+  function unlockAudio(t) { // let the audio player start later without a tap (iPhone rule)
+    if (!nativeHls || !t.a) return;
+    audio.src = t.a; audio.dataset.id = t.id; audio.muted = true;
+    audio.play().then(() => { audio.pause(); audio.muted = false; }).catch(() => { audio.muted = false; });
+  }
+  document.addEventListener("visibilitychange", () => {
+    const t = U.now && BY_ID.get(U.now);
+    if (!t) return;
+    if (document.hidden) {
+      if (!wantPlay || bgAudio || !t.a) return;
+      const at = video.currentTime;
+      video.pause(); bgAudio = true;
+      if (audio.dataset.id !== t.id) { audio.src = t.a; audio.dataset.id = t.id; }
+      audio.muted = false; audio.currentTime = at; audio.playbackRate = rate;
+      audio.play().catch(() => {});
+    } else if (bgAudio) {
+      const at = audio.currentTime, playing = !audio.paused;
+      audio.pause(); bgAudio = false;
+      if (video.dataset.id === t.id) { video.currentTime = at; if (playing) video.play().catch(() => {}); }
+      syncPlayer();
+    }
+  });
+  function showEnded() {
+    const n = U.queue.length && BY_ID.get(U.queue[0]);
+    $("#plEnd").innerHTML = `${n ? `<div class="pl-next"><span class="label">Up next</span><b>${esc(n.t)}</b><span>${esc(n.s)}</span></div>
+        <button class="btn" data-act="next">${ICON.play} Play next talk</button>` : ""}
+      <button class="btn ghost" data-act="replay">${ICON.replay} Replay</button>`;
+    $("#dock").classList.add("ended");
+    syncPlayer();
+  }
+
+  // Controls show on tap and fade while playing.
+  let hideT;
+  function pokeControls() {
+    const d = $("#dock");
+    d.classList.add("show-ctl"); clearTimeout(hideT);
+    hideT = setTimeout(() => { if (!media().paused) d.classList.remove("show-ctl"); }, 3000);
+  }
+  $("#dockVideo").addEventListener("click", (e) => {
+    const d = $("#dock");
+    if (d.classList.contains("mini")) { if (U.now) location.hash = "#/talk/" + encodeURIComponent(U.now); return; }
+    if (e.target.closest("button, input")) { pokeControls(); return; }
+    if (d.classList.contains("show-ctl")) d.classList.remove("show-ctl"); else pokeControls();
+  });
+
+  // Subtitles
+  function ccTracks() {
+    if (hls) return hls.subtitleTracks.map((x, i) => ({ lang: x.lang, label: x.name || x.lang, i }));
+    return [...video.textTracks].filter((x) => /subtitles|captions/.test(x.kind)).map((x) => ({ lang: x.language, label: x.label || x.language }));
+  }
+  function applyCc() {
+    if (hls) {
+      const i = ccLang ? hls.subtitleTracks.findIndex((x) => x.lang === ccLang) : -1;
+      hls.subtitleTrack = i; hls.subtitleDisplay = i >= 0;
+    } else for (const x of video.textTracks) if (/subtitles|captions/.test(x.kind)) x.mode = ccLang && x.language === ccLang ? "showing" : "disabled";
+    syncPlayer();
+  }
+  video.textTracks.addEventListener("addtrack", () => setTimeout(applyCc));
+  function openCc() {
+    const tr = ccTracks().sort((a, b) => (b.lang === ccLang) - (a.lang === ccLang) || (b.lang === "en") - (a.lang === "en") || a.label.localeCompare(b.label));
+    if (!tr.length) return toast("No subtitles for this talk");
+    const tick = (on) => (on ? ICON.check : '<span style="width:22px;flex:none"></span>');
+    const sh = $("#sheet");
+    sh.className = "sheet list-sheet";
+    sh.innerHTML = `<div class="grab"></div><h2 class="h2" style="margin:2px 8px 6px">Subtitles</h2>
+      <button class="opt" data-act="cc-set" data-lang="">${tick(!ccLang)}Off</button>
+      ${tr.map((x) => `<button class="opt" data-act="cc-set" data-lang="${esc(x.lang)}">${tick(x.lang === ccLang)}${esc(x.label)}</button>`).join("")}`;
+    sh.hidden = false; $("#sheetBackdrop").hidden = false;
+  }
+
   if ("mediaSession" in navigator) {
     const ms = navigator.mediaSession, on = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
-    on("play", () => audio.play());
-    on("pause", () => audio.pause());
-    on("nexttrack", () => playNextInQueue());
-    on("previoustrack", () => (audio.currentTime = 0));
-    on("seekbackward", () => (audio.currentTime = Math.max(0, audio.currentTime - 15)));
-    on("seekforward", () => (audio.currentTime += 15));
-    on("seekto", (d) => (audio.currentTime = d.seekTime));
+    on("play", () => { wantPlay = true; media().play(); });
+    on("pause", () => { wantPlay = false; media().pause(); });
+    on("nexttrack", () => playNextInQueue()); // only when you press skip
+    on("previoustrack", () => (media().currentTime = 0));
+    on("seekbackward", () => (media().currentTime = Math.max(0, media().currentTime - 10)));
+    on("seekforward", () => (media().currentTime += 10));
+    on("seekto", (d) => (media().currentTime = d.seekTime));
   }
 
-  function play(id, mode = U.mode, { nav = true } = {}) {
+  function play(id, _mode, { nav = true, at = 0 } = {}) {
     const t = BY_ID.get(id);
-    if (mode === "listen" && !t.a) { mode = "watch"; toast("No audio version — playing video"); }
-    U.mode = mode;
-    if (mode === "listen") { loadAudio(t); audio.play().catch(() => {}); } // start inside the tap / ended event so phones allow it
-    else stopAudio();
-    U.now = id;
+    U.mode = "watch"; U.now = id;
+    if (document.hidden && t.a) { // next talk while the phone is locked: keep going as audio
+      loadMedia(t, "watch");
+      bgAudio = true; audio.src = t.a; audio.dataset.id = t.id; audio.playbackRate = rate;
+      audio.play().catch(() => {});
+    } else {
+      bgAudio = false;
+      if (t.h || t.a) { loadMedia(t, "watch", { autoplay: true, at }); unlockAudio(t); } // inside your tap → with sound
+    }
+    wantPlay = true;
     U.queue = U.queue.filter((x) => x !== id);
-    U.watched[id] = Date.now();
     FEED = null;
     persist();
     if (!nav || location.hash === "#/talk/" + encodeURIComponent(id)) rerender();
@@ -560,18 +785,11 @@
   }
   function playNextInQueue() {
     if (!U.queue.length) { toast("Queue is empty"); return; }
-    // While listening, skip talks that only have video (they stay in the queue for later).
-    const next = U.mode === "listen" ? U.queue.find((id) => BY_ID.get(id)?.a) : U.queue[0];
-    if (!next) { audio.pause(); toast("Next talks are video-only — switch to Watch"); return; }
+    // With the phone locked only talks that have audio can continue.
+    const next = document.hidden ? U.queue.find((id) => BY_ID.get(id)?.a) : U.queue[0];
+    if (!next) { wantPlay = false; return; }
     play(next);
   }
-
-  // TED's embed posts player events; advance the queue when a talk ends.
-  window.addEventListener("message", (e) => {
-    if (!/(^|\.)ted\.com$/.test(e.origin.replace(/^https?:\/\//, ""))) return;
-    const d = typeof e.data === "string" ? e.data : JSON.stringify(e.data || "");
-    if (/ended|complete|finished/i.test(d) && U.queue.length) playNextInQueue();
-  });
 
   // ---------- actions ----------
   function toast(msg, undo) {
@@ -584,10 +802,10 @@
   // Change the queue, then offer Undo.
   function editQueue(next, msg) {
     const before = U.queue.slice();
-    U.queue = next; persist(); rerender();
-    if (msg) toast(msg, () => { U.queue = before; persist(); rerender(); });
+    U.queue = next; persist(); softRefresh();
+    if (msg) toast(msg, () => { U.queue = before; persist(); softRefresh(); });
   }
-  function updateBadge() { const c = $("#dockQCount"); if (c) c.textContent = U.queue.length || ""; }
+  function updateBadge() { const c = $("#navQCount"); if (c) c.textContent = U.queue.length || ""; }
 
   function openSheet(id) {
     const t = BY_ID.get(id);
@@ -595,42 +813,62 @@
     const opt = (act, icon, label, extra = "") => `<button class="opt" data-act="${act}" data-id="${esc(id)}" ${extra}>${icon}${label}</button>`;
     sh.innerHTML = `<div class="grab"></div>
       <div class="sheet-head">${thumb(t)}<div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)} · ${fmtDur(t.d)}</div></div></div>
-      ${opt("play", ICON.play, "Watch now", 'data-mode="watch"')}
-      ${t.a ? opt("play", ICON.headphones, "Listen now", 'data-mode="listen"') : ""}
-      ${opt("play-next", ICON.next, "Play next")}
+      ${opt("play", ICON.play, "Play")}
       ${opt("enqueue", ICON.queue, U.queue.includes(id) ? "Move to end of queue" : "Add to queue")}
       ${opt("save", U.saved[id] ? ICON.heart : ICON.heartO, U.saved[id] ? "Remove from saved" : "Save")}
       ${opt("similar", ICON.similar, "More like this")}
       ${t.sp.map(([slug, name]) => `<button class="opt" data-act="go" data-href="#/speaker/${encodeURIComponent(slug)}">${ICON.person}More from ${esc(name)}</button>`).join("")}
       ${opt("toggle-watched", ICON.check, U.watched[id] ? "Mark as unwatched" : "Mark as watched")}`;
-    sh.classList.remove("q-sheet");
+    sh.className = "sheet";
     sh.hidden = false; $("#sheetBackdrop").hidden = false;
   }
-  function closeSheet() { const sh = $("#sheet"); sh.hidden = true; sh.classList.remove("q-sheet"); $("#sheetBackdrop").hidden = true; }
+  function closeSheet() { const sh = $("#sheet"); sh.hidden = true; sh.className = "sheet"; $("#sheetBackdrop").hidden = true; }
 
   const ACTIONS = {
     talk: (el) => (location.hash = "#/talk/" + encodeURIComponent(el.dataset.id)),
-    play: (el) => play(el.dataset.id, el.dataset.mode || U.mode),
-    toggle: () => (audio.paused ? audio.play() : audio.pause()),
-    seek: (el) => (audio.currentTime = Math.max(0, audio.currentTime + +el.dataset.s)),
+    play: (el) => { const id = el.dataset.id; play(id, el.dataset.mode || U.mode, { at: id === U.now ? media().currentTime : 0 }); },
+    toggle: () => { const m = media(); if (m.paused) { wantPlay = true; m.play().catch(() => {}); } else { wantPlay = false; m.pause(); } },
+    "q-play": (el) => play(el.dataset.id, null, { nav: false }),
+    seek: (el) => { const m = media(); m.currentTime = Math.max(0, m.currentTime + +el.dataset.s); },
+    mute: () => { const m = media(); m.muted = !m.muted; },
+    speed: () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; store.set("rate", rate); audio.playbackRate = video.playbackRate = rate; syncPlayer(); },
+    cc: openCc,
+    "cc-set": (el) => { ccLang = el.dataset.lang; store.set("cc", ccLang); applyCc(); },
+    fullscreen: () => {
+      if (document.fullscreenElement) return document.exitFullscreen();
+      const box = $("#dockVideo");
+      if (box.requestFullscreen && document.fullscreenEnabled) box.requestFullscreen();
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); // iPhone: Apple's full-screen player
+    },
+    replay: () => { const m = media(); m.currentTime = 0; m.play().catch(() => {}); },
     "set-mode": (el) => { const m = el.dataset.mode; if (U.now) play(U.now, m, { nav: false }); else { U.mode = m; persist(); rerender(); } },
     "open-now": () => U.now && (location.hash = "#/talk/" + encodeURIComponent(U.now)),
     next: playNextInQueue,
-    stop: () => { U.now = null; stopAudio(); persist(); rerender(); },
+    stop: () => { U.now = null; wantPlay = false; clearMedia(video); clearMedia(audio); persist(); rerender(); },
     "play-next": (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); if (!U.now) return play(id); editQueue([id, ...U.queue.filter((x) => x !== id)], "Plays next"); },
     enqueue: (el) => { const id = el.dataset.id; if (id === U.now) return toast("Already playing"); const q = [...U.queue.filter((x) => x !== id), id]; editQueue(q, `Added · #${q.length} in queue`); },
     "queue-all": (el) => { const ids = el.dataset.ids.split(",").filter((x) => x !== U.now); editQueue([...U.queue.filter((x) => !ids.includes(x)), ...ids], `${ids.length} talks queued`); },
     "queue-open": openQueue,
+    "sr-tab": (el) => { SR.tab = el.dataset.tab; refreshFiltered("search"); $("#view").scrollTop = 0; },
     "sheet-close": () => closeSheet(),
-    save: (el) => { const id = el.dataset.id; if (U.saved[id]) { delete U.saved[id]; toast("Removed from saved"); } else { U.saved[id] = Date.now(); toast("Saved to library"); } persist(); rerender(); },
+    save: (el) => {
+      const id = el.dataset.id, was = U.saved[id];
+      if (was) delete U.saved[id]; else U.saved[id] = Date.now();
+      persist(); updateSavedUi(id);
+      if (!was && (location.hash || "#/home").startsWith("#/home")) {
+        document.querySelectorAll(`#feed .row[data-id="${CSS.escape(id)}"], .carousel .big-card[data-id="${CSS.escape(id)}"]`).forEach((n) => n.remove());
+        FEED = FEED && FEED.filter((t) => t.id !== id);
+      }
+      toast(was ? "Removed from saved" : "Saved to library", () => { if (was) U.saved[id] = was; else delete U.saved[id]; persist(); updateSavedUi(id); });
+    },
     similar: (el) => (location.hash = "#/similar/" + encodeURIComponent(el.dataset.id)),
-    "toggle-watched": (el) => { const id = el.dataset.id; if (U.watched[id]) delete U.watched[id]; else U.watched[id] = Date.now(); persist(); rerender(); },
+    "toggle-watched": (el) => { const id = el.dataset.id; if (U.watched[id]) { delete U.watched[id]; persist(); } else markWatched(id); FEED = null; rerender(); },
     sheet: (el) => openSheet(el.dataset.id),
     go: (el) => (location.hash = el.dataset.href),
     back: () => (history.length > 1 ? history.back() : (location.hash = "#/home")),
-    "q-up": (el) => { const i = +el.dataset.i; if (i > 0) { [U.queue[i - 1], U.queue[i]] = [U.queue[i], U.queue[i - 1]]; persist(); rerender(); } },
-    "q-down": (el) => { const i = +el.dataset.i; if (i < U.queue.length - 1) { [U.queue[i + 1], U.queue[i]] = [U.queue[i], U.queue[i + 1]]; persist(); rerender(); } },
-    "q-remove": (el) => { const q = U.queue.slice(); q.splice(+el.dataset.i, 1); editQueue(q, "Removed from queue"); },
+    "q-up": (el) => { const i = +el.dataset.i; if (i > 0) { [U.queue[i - 1], U.queue[i]] = [U.queue[i], U.queue[i - 1]]; persist(); softRefresh(); } },
+    "q-down": (el) => { const i = +el.dataset.i; if (i < U.queue.length - 1) { [U.queue[i + 1], U.queue[i]] = [U.queue[i], U.queue[i + 1]]; persist(); softRefresh(); } },
+    "q-remove": (el) => editQueue(U.queue.filter((x) => x !== el.dataset.id), "Removed from queue"),
     "q-clear": () => editQueue([], "Queue cleared"),
     "clear-watched": () => { if (confirm("Clear your whole watch history?")) { U.watched = {}; persist(); rerender(); } },
     "clear-filters": (el) => { const f = FILTERS[el.dataset.key]; Object.assign(f, { len: "any", topic: "", views: "0" }); refreshFiltered(el.dataset.key); },
@@ -642,6 +880,7 @@
   }
 
   document.addEventListener("click", (e) => {
+    if (e.target.closest(".q-handle")) return;
     const el = e.target.closest("[data-act]");
     if (!el || el.disabled) return;
     if (el.tagName === "A" && el.getAttribute("href")) return;
