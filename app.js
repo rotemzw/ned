@@ -60,6 +60,8 @@
   // Saved talks stay out of the exploring screens (Browse, subjects, More like this, suggestions) from the next visit on.
   // The queue is one ordered list; the playing talk sits in it and only the highlight moves.
   if (U.now && !U.queue.includes(U.now)) U.queue.unshift(U.now);
+  // One-time cleanup: talks marked watched under the old 90% rule shouldn't sit in the queue.
+  if (!store.get("clean1", false)) { U.queue = U.queue.filter((id) => id === U.now || !U.watched[id]); store.set("queue", U.queue); store.set("clean1", true); }
   // What plays after the current talk: the rest of the list, then any earlier ones you skipped.
   const upcoming = () => { const i = U.queue.indexOf(U.now); return i < 0 ? U.queue.slice() : [...U.queue.slice(i + 1), ...U.queue.slice(0, i)]; };
   const SAVED0 = new Set(Object.keys(U.saved));
