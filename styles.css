@@ -529,3 +529,23 @@ mark { background: var(--yellow); color: inherit; border-radius: 3px; padding: 0
 .why { font-size: 14px; font-weight: 400; color: var(--muted); }
 .row.has-why .thumb { width: 150px; aspect-ratio: auto; align-self: stretch; min-height: 84px; }
 .row.queued .w-badge { display: none; } /* queued wins over Watched */
+/* pages outside the nav bar: the header (back, title, filters) stays put while the list scrolls */
+.app { --pt: 22px; }
+@media (hover: hover) and (pointer: fine) { .app { --pt: 62px; } }
+.sticky-head { position: sticky; top: calc(-1 * var(--pt)); z-index: 6; background: var(--bg); margin: calc(-1 * var(--pt)) -18px 0; padding: var(--pt) 18px 4px; }
+.sticky-head .page-head { margin-bottom: 4px; }
+.sticky-head .filters { margin-bottom: 0; }
+.sp-mini { font-size: 24px !important; opacity: 0; transition: opacity .2s; }
+/* subject pages: header in the tag's color */
+.sticky-head.tinted { background: var(--c); color: #fff; padding-bottom: 12px; margin-bottom: 12px; border-radius: 0 0 26px 26px; }
+.sticky-head.tinted.light { color: var(--ink); }
+.sticky-head.tinted .page-title { text-transform: capitalize; }
+.sticky-head.tinted .row-sub { color: inherit; opacity: .8; }
+.sticky-head.tinted .sel select { background: rgba(255,255,255,.92); color: var(--ink); border-color: transparent; }
+.sticky-head.tinted .sel::after { color: var(--ink); }
+.sticky-head { top: 0; }
+.app { --pt: 22px; --island: env(safe-area-inset-top, 0px); }
+@media (hover: hover) and (pointer: fine) { .app { --pt: 22px; --island: 38px; } }
+.sticky-head { top: calc(-1 * var(--pt)); padding-top: calc(var(--pt) + var(--island)); }
+.sticky-head.tinted .back { color: var(--ink); }
+.sticky-head.tinted { border-radius: 0; }

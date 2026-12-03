@@ -316,7 +316,7 @@
 
     topic(params, name) {
       const list = TALKS.filter((t) => t.k.includes(name) && fresh(t));
-      return listPage({ key: "topic:" + name, title: name, sub: `${list.length} talks`, list, sorts: SORTS.slice(1), subject: false });
+      return listPage({ key: "topic:" + name, title: name, sub: `${list.length} talks`, list, sorts: SORTS.slice(1), subject: false, color: colorOf(name) });
     },
 
     speaker(params, slug) {
@@ -330,7 +330,6 @@
           <div class="speaker-hero"><div class="av-xl" style="--c:var(${c})">${esc(initials(sp.name))}</div>
             <h1>${esc(sp.name)}</h1>
             <div class="stats"><span>${list.length} talk${list.length > 1 ? "s" : ""}</span><span>${fmtViews(total)} views</span></div>
-            ${list.length > 1 ? `<div class="btn-row" style="width:100%"><button class="btn" data-act="queue-all" data-ids="${esc(list.map((t) => t.id).join(","))}">${ICON.queue} Queue all</button></div>` : ""}
           </div>
           <h2 class="h2">Talks featuring ${esc(sp.name.split(" ")[0])}</h2>
           <div class="list">${[...list].sort((a, b) => b.v - a.v).map((t) => row(t)).join("")}</div>`,
@@ -446,11 +445,11 @@
     sh.hidden = false; $("#sheetBackdrop").hidden = false;
   }
 
-  function listPage({ key, title, sub, list, sorts, subject = true, rowFn = row }) {
+  function listPage({ key, title, sub, list, sorts, subject = true, rowFn = row, color = "" }) {
     const f = getF(key, sorts[0][0]);
     const shown = applyFilters(list, f);
     return {
-      html: `${header(title, sub)}${filterBar(key, list, f, sorts, { subject })}
+      html: `<div class="sticky-head ${color ? "tinted" : ""} ${LIGHT.has(color) ? "light" : ""}" ${color ? `style="--c:var(${color})"` : ""}>${header(title, sub)}${filterBar(key, list, f, sorts, { subject })}</div>
         <div class="result-count">${shown.length} talks</div><div class="list" id="lp"></div>
         ${shown.length ? "" : empty("No matches", "Try loosening the filters.")}`,
       after() { mountPager("#lp", shown, { rowFn }); },
