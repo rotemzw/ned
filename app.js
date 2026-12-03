@@ -616,7 +616,9 @@
     const t = U.now && BY_ID.get(U.now);
     if (!t) {
       clearMedia(video); clearMedia(audio); $("#embed").innerHTML = ""; delete $("#embed").dataset.id;
-      // Nothing playing: the bottom bar stays, as a calm empty state.
+      // Nothing playing and nothing queued: no bottom bar at all.
+      if (!U.queue.length) { dock.hidden = true; dock.classList.remove("empty"); app.classList.remove("has-mini", "player-full"); return; }
+      // Nothing playing but talks queued: a calm bar that starts the queue.
       $("#art").style.backgroundImage = "";
       $("#dockTitle").textContent = "Nothing playing";
       $("#dockSub").textContent = U.queue.length ? "Tap to start your queue" : "Pick a talk to start";
