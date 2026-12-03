@@ -55,6 +55,8 @@
     now: store.get("now", null),       // currently playing id
     mode: "watch",                     // always video; audio takes over by itself when the phone is locked
   };
+  // Talks you saved, watched or queued before this visit stay out of Home; ones you act on now stay (marked) until next time.
+  const HIDE = new Set([...Object.keys(U.saved), ...Object.keys(U.watched), ...U.queue, U.now].filter(Boolean));
   const persist = () => { for (const k of ["saved", "watched", "queue", "now", "mode"]) store.set(k, U[k]); updateBadge(); };
 
   // ---------- data ----------
@@ -151,7 +153,7 @@
     Object.keys(U.saved).forEach((id) => bump(id, 2));
     Object.keys(U.watched).forEach((id) => bump(id, 1));
     const now = Date.now();
-    return TALKS.filter((t) => !U.saved[t.id] && !U.watched[t.id]).map((t) => {
+    return TALKS.filter((t) => !HIDE.has(t.id)).map((t) => {
       let s = 0.8 * Math.log10(t.v + 10) + Math.random() * 3.2;
       const age = (now - Date.parse(t.p)) / 864e5;
       if (age < 60) s += 1.5;
@@ -198,23 +200,24 @@
 
   // ---------- render bits ----------
   const durColor = (d) => (d < 360 ? "--green" : d < 720 ? "--purple" : d < 1080 ? "--orange" : "--red");
-  const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}<span class="dur" style="--c:var(${durColor(t.d)})">${fmtClock(t.d)}</span>${U.watched[t.id] ? `<span class="w-badge">${ICON.check}Watched</span>` : ""}${extra}</div>`;
+  const durPill = (t) => `<span class="views" style="--c:var(${durColor(t.d)})">${fmtClock(t.d)}</span>`;
+  const thumb = (t, extra = "") => `<div class="thumb">${t.img ? `<img loading="lazy" src="${esc(t.img)}" alt="">` : ""}${U.watched[t.id] ? `<span class="w-badge">${ICON.check}Watched</span>` : ""}${extra}</div>`;
   const heartBtn = (id) => `<button class="row-heart ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}" aria-label="Save">${U.saved[id] ? ICON.heart : ICON.heartO}</button>`;
-  const row = (t, opts = {}) => `<div class="row" data-act="talk" data-id="${esc(t.id)}">
+  const row = (t, opts = {}) => `<div class="row ${U.queue.includes(t.id) ? "queued" : ""}" data-act="talk" data-id="${esc(t.id)}">
       ${opts.lead || ""}${thumb(t)}
       <div class="row-body">
         <div class="row-title">${esc(t.t)}</div>
         <div class="row-sub">${esc(t.s)} · ${fmtViews(t.v)} views</div>
-        <span class="views" style="--c:var(${durColor(t.d)})">${fmtDur(t.d)}</span>
+        ${durPill(t)}
       </div>
       ${opts.tail ?? `${heartBtn(t.id)}<button class="more-btn" data-act="sheet" data-id="${esc(t.id)}" aria-label="More options">${ICON.dots}</button>`}
     </div>`;
   const bigCard = (t) => {
     const c = colorOf(t.k[0]);
-    return `<div class="big-card ${LIGHT.has(c) ? "light" : ""}" style="--c:var(${c})" data-act="talk" data-id="${esc(t.id)}">
+    return `<div class="big-card ${U.queue.includes(t.id) ? "queued" : ""} ${LIGHT.has(c) ? "light" : ""}" style="--c:var(${c})" data-act="talk" data-id="${esc(t.id)}">
       <span class="tag">${esc(t.k[0] || "talk")}</span>
       <button class="heart" data-act="save" data-id="${esc(t.id)}" aria-label="Save">${U.saved[t.id] ? ICON.heart : ICON.heartO}</button>
-      <h3>${esc(t.t)}</h3><p>${esc(t.s)} · ${fmtDur(t.d)} · ${fmtViews(t.v)} views</p>
+      <h3>${esc(t.t)}</h3><p>${esc(t.s)} · ${fmtClock(t.d)} · ${fmtViews(t.v)} views</p>
       ${t.img ? `<div class="art" style="background-image:url('${esc(t.img)}')"></div>` : ""}
     </div>`;
   };
@@ -254,7 +257,7 @@
   const PAGES = {
     home() {
       FEED ||= buildFeed();
-      const recent = TALKS.filter((t) => !U.saved[t.id] && !U.watched[t.id] && (Date.now() - Date.parse(t.p)) / 864e5 < 120).sort((a, b) => b.v - a.v).slice(0, 10);
+      const recent = TALKS.filter((t) => !HIDE.has(t.id) && (Date.now() - Date.parse(t.p)) / 864e5 < 120).sort((a, b) => b.v - a.v).slice(0, 10);
       const topTopics = [...TOPIC_COUNT].sort((a, b) => b[1] - a[1]).slice(0, 18).map((x) => x[0]);
       const savedCount = Object.keys(U.saved).length;
       return {
@@ -337,7 +340,7 @@
               <span class="play-big">${ICON.play}</span></div>`}
           <h1 class="talk-title">${esc(t.t)}</h1>
           <div class="speakers">${t.sp.map(([slug, name]) => `<a class="speaker-link" href="#/speaker/${encodeURIComponent(slug)}">${esc(name)}</a>`).join("")}</div>
-          <div class="meta"><span>${fmtDur(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
+          <div class="meta"><span>${fmtClock(t.d)}</span><span>${fmtViews(t.v)} views</span><span>${new Date(t.p).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>${U.watched[id] ? "<span>✓ Watched</span>" : ""}</div>
           <div class="cta-row">
             <button class="act cta ${U.saved[id] ? "on" : ""}" data-act="save" data-id="${esc(id)}">${U.saved[id] ? ICON.heart : ICON.heartO}${U.saved[id] ? "Saved" : "Save"}</button>
             <button class="act cta ${inQueue ? "on" : ""}" data-act="enqueue" data-id="${esc(id)}">${ICON.queue}${inQueue ? "In queue" : "Add to queue"}</button>
@@ -386,9 +389,9 @@
     const q = U.queue.map((id) => BY_ID.get(id)).filter(Boolean);
     const total = q.reduce((x, t) => x + t.d, 0) + (now ? now.d : 0);
     const qrow = (t, playing) => `<div class="q-row ${playing ? "playing" : ""}" data-act="${playing ? "talk" : "q-play"}" data-id="${esc(t.id)}">
-        ${playing ? '<span class="eq" aria-label="Playing now"><i></i><i></i><i></i></span>' : `<span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>`}
-        ${thumb(t)}
-        <div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)} · ${fmtDur(t.d)}</div></div>
+        ${playing ? '<span class="q-spacer"></span>' : `<span class="q-handle" aria-label="Drag to reorder">${ICON.grip}</span>`}
+        ${thumb(t, playing ? `<span class="now-prog" aria-label="Playing now"><i id="qProg"></i></span>` : "")}
+        <div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)}</div>${durPill(t)}</div>
         ${playing ? "" : `<button class="more-btn" data-act="q-remove" data-id="${esc(t.id)}" aria-label="Remove">${ICON.x}</button>`}
       </div>`;
     return `<div class="grab"></div>
@@ -459,6 +462,7 @@
       <div class="sr-body">${thumb(t)}<div class="sr-text">
         ${t.desc ? `<p class="sr-desc">${highlight(t.desc, words)}</p>` : ""}
         <div class="sr-meta">${highlight(t.s, words)} · ${fmtViews(t.v)} plays · ${ago(t.p)}</div>
+        ${durPill(t)}
       </div></div>
     </div>`;
   const spItem = (sp, words) => {
@@ -535,6 +539,7 @@
       const inQ = U.queue.includes(b.dataset.id);
       b.classList.toggle("on", inQ); b.innerHTML = ICON.queue + (inQ ? "In queue" : "Add to queue");
     });
+    document.querySelectorAll(".row[data-id], .big-card[data-id]").forEach((n) => n.classList.toggle("queued", U.queue.includes(n.dataset.id)));
     const un = $("#upNext"); if (un) un.innerHTML = upNextBlock();
   }
   function updateSavedUi(id) {
@@ -656,6 +661,7 @@
     $("#ccBtn").classList.toggle("on", !!ccLang);
     $("#dock").classList.toggle("paused", m.paused);
     $("#miniProg").style.width = dur ? (cur / dur) * 100 + "%" : "0";
+    const qp = document.getElementById("qProg"); if (qp) qp.style.width = dur ? (cur / dur) * 100 + "%" : "0";
   }
   for (const m of [audio, video]) {
     ["play", "pause", "timeupdate", "loadedmetadata", "volumechange", "ratechange"].forEach((ev) => m.addEventListener(ev, syncPlayer));
@@ -811,7 +817,7 @@
     const sh = $("#sheet");
     const opt = (act, icon, label, extra = "") => `<button class="opt" data-act="${act}" data-id="${esc(id)}" ${extra}>${icon}${label}</button>`;
     sh.innerHTML = `<div class="grab"></div>
-      <div class="sheet-head">${thumb(t)}<div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)} · ${fmtDur(t.d)}</div></div></div>
+      <div class="sheet-head">${thumb(t)}<div class="row-body"><div class="row-title">${esc(t.t)}</div><div class="row-sub">${esc(t.s)}</div>${durPill(t)}</div></div>
       ${opt("play", ICON.play, "Play")}
       ${opt("enqueue", ICON.queue, U.queue.includes(id) ? "Move to end of queue" : "Add to queue")}
       ${opt("save", U.saved[id] ? ICON.heart : ICON.heartO, U.saved[id] ? "Remove from saved" : "Save")}
@@ -854,10 +860,6 @@
       const id = el.dataset.id, was = U.saved[id];
       if (was) delete U.saved[id]; else U.saved[id] = Date.now();
       persist(); updateSavedUi(id);
-      if (!was && (location.hash || "#/home").startsWith("#/home")) {
-        document.querySelectorAll(`#feed .row[data-id="${CSS.escape(id)}"], .carousel .big-card[data-id="${CSS.escape(id)}"]`).forEach((n) => n.remove());
-        FEED = FEED && FEED.filter((t) => t.id !== id);
-      }
       toast(was ? "Removed from saved" : "Saved to library", () => { if (was) U.saved[id] = was; else delete U.saved[id]; persist(); updateSavedUi(id); });
     },
     similar: (el) => (location.hash = "#/similar/" + encodeURIComponent(el.dataset.id)),
